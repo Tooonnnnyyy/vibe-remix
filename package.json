@@ -1,7 +1,7 @@
 {
   "name": "vibe-remix",
   "version": "0.1.0",
-  "description": "Vibe remixing \u2014 play code-modelled instruments, arrange them on a timeline, and live-code music with Strudel",
+  "description": "Vibe remixing — play code-modelled instruments, arrange them on a timeline, and live-code music with Strudel",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
     "@strudel/soundfonts": "1.3.0",
     "@strudel/tonal": "1.2.6",
     "@strudel/transpiler": "1.2.6",
-    "@strudel/webaudio": "1.3.0"
+    "@strudel/webaudio": "1.3.0",
+    "tesseract.js": "^7.0.0"
   }
 }

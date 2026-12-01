@@ -6,6 +6,10 @@ engine:
 - **studio** — instruments simulated in code (piano, violin, cello, flute,
   guitar, drums …), a playable keyboard, and a timeline where recorded or
   drawn clips are moved, trimmed and split like in a video editor.
+- **songs** — a library of the songs you hear: drop in a screenshot of a
+  player or of a video's BGM tag, the app reads the title, looks the song up
+  and saves it, with a tempo you tap, so the studio can write new music at
+  that speed.
 - **live code** — a [Strudel](https://strudel.cc) editor: the
   [TidalCycles](https://tidalcycles.org) pattern language in JavaScript.
 
@@ -121,15 +125,38 @@ first when a file contains any. Only open project files you trust.
 | `src/studio/timeline.js`, `pianoroll.js`, `keyboard.js`, `instrument-panel.js` | the four views |
 | `src/studio/studio.js` | wires views, store, engine and transport together |
 | `src/strudel.js` | Strudel setup, plus the bridges the studio uses (sampled sounds, pattern → notes) |
+| `src/library/` | the songs tab: `ocr.js` (screenshot → lines), `text.js` (lines → searches, tap tempo), `search.js` (song lookup), `library.js` (the view) |
 
-### Songs from streaming services
+## Songs
 
-There is no "paste a Spotify / Apple Music / YouTube Music / 汽水音乐 link and
-remix it". Their audio is licensed for listening only: the services stream it
-encrypted, give apps no access to the sound itself, and (Spotify says so
-outright in its developer policy) forbid mixing or overlapping it with other
-audio. The route that does work for remixing a recording is importing an audio
-file you have the rights to — not built yet.
+Streaming services (Spotify, Apple Music, YouTube Music, 汽水音乐, 网易云 …)
+license their audio for listening only: it is streamed encrypted, apps get no
+access to the sound, and Spotify's developer policy forbids mixing or
+overlapping it with other audio outright. So there is no "paste a link and
+remix it". What the **songs** tab does instead:
+
+1. **Import a screenshot** — drop, paste (`Ctrl/⌘ V`) or choose one: a
+   "now playing" screen, a playlist, or the BGM tag on a short video. The text
+   is read in the browser ([Tesseract](https://github.com/naptha/tesseract.js)
+   compiled to WebAssembly); the picture is not uploaded. Each line that could
+   be a name becomes a button, and the most likely title is searched at once.
+   For a playlist, **look up all** searches each song in turn.
+2. **Search** — or just type a title and artist. Two public sources are asked:
+   Apple's iTunes Search API (artwork, a 30-second preview, the Apple Music
+   page) and [LRCLIB](https://lrclib.net) (names and length; wide coverage of
+   Chinese songs). Only the search text is sent.
+3. **+ add** saves the song to *My songs* (kept in the browser; **export** /
+   **import** a file to move it).
+4. On a saved song: play the preview, **tap tempo** along with it to measure
+   its speed, set the key if you know it, follow the *listen* links to the
+   services — and **✨ arrange** opens the studio's arranger at that tempo and
+   key. Only the feel is borrowed; the notes are written from scratch.
+
+Reading text off a picture is not exact. Large, sharp text is read well; small
+or stylised text can come out wrong, so every result is editable before you
+search, and a song can always be added as typed. Apple's search allows about
+20 requests a minute; past that the previews pause for a minute and the other
+source still answers.
 
 ## How live code works
 

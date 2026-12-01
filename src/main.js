@@ -1,5 +1,6 @@
 // Entry point. Two views share one audio engine:
 //   studio    — code-modelled instruments, a playable keyboard and a timeline
+//   songs     — a library of reference songs, filled from screenshots or search
 //   live code — the Strudel pattern editor
 // Strudel keeps running when you switch, so you can play the keyboard over a
 // live-coded pattern.
@@ -7,10 +8,12 @@
 import { startStrudel, getAudioContext, strudelBridge, patternToNotes } from './strudel.js'
 import { initCodeMode } from './code-mode.js'
 import { initStudio } from './studio/studio.js'
+import { initLibrary } from './library/library.js'
 
 const MODE_KEY = 'vibe-remix:mode'
 const TAGLINES = {
   studio: 'play instruments, record takes, arrange them on a timeline',
+  songs: 'collect the songs you hear — from a screenshot or a search',
   code: 'live-code the vibe with Strudel'
 }
 
@@ -18,12 +21,21 @@ startStrudel()
 
 const views = {
   studio: document.getElementById('view-studio'),
+  songs: document.getElementById('view-songs'),
   code: document.getElementById('view-code')
 }
 
 initCodeMode(views.code)
 const studio = initStudio(views.studio, { getAudioContext, strudelBridge, patternToNotes })
-if (import.meta.env.DEV) window.studio = studio
+const library = initLibrary(views.songs, {
+  isActive: () => !views.songs.hidden,
+  // "Arrange" on a saved song: open the studio's arranger at that song's tempo.
+  onArrange(preset) {
+    setMode('studio')
+    studio.arrangeLike(preset)
+  }
+})
+if (import.meta.env.DEV) Object.assign(window, { studio, library })
 
 function setMode(mode) {
   if (!views[mode]) mode = 'studio'
@@ -42,6 +54,7 @@ function setMode(mode) {
   }
   if (location.hash.slice(1) !== mode) history.replaceState(null, '', `#${mode}`)
   if (mode !== 'studio') studio.actions.releaseAll()
+  if (mode !== 'songs') library.stop()
 }
 
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => setMode(tab.dataset.mode)))

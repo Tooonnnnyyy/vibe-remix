@@ -6,12 +6,14 @@
     <title>vibe remix — play, arrange and live-code music</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/studio/studio.css" />
+    <link rel="stylesheet" href="/src/library/library.css" />
   </head>
   <body>
     <header class="topbar">
       <h1>vibe<span class="accent">.remix</span></h1>
       <nav class="tabs" role="tablist" aria-label="mode">
         <button class="tab" role="tab" data-mode="studio" type="button">studio</button>
+        <button class="tab" role="tab" data-mode="songs" type="button">songs</button>
         <button class="tab" role="tab" data-mode="code" type="button">live code</button>
       </nav>
       <p class="tagline" id="tagline"></p>
@@ -91,6 +93,7 @@
       <dialog class="help arr" id="st-arr" aria-labelledby="st-arr-title">
         <form method="dialog" id="st-arr-form">
           <h2 id="st-arr-title">✨ Arrange a song for me</h2>
+          <p class="arr__from" id="st-arr-from" hidden></p>
           <p>Pick a feel. The app writes chords, bass, drums and a tune — as ordinary clips, so you can move, cut and change any of it afterwards. Generate again for a different take.</p>
           <div class="arr__grid">
             <label>style <select name="style"></select></label>
@@ -148,6 +151,9 @@
         <form method="dialog"><button class="btn-s" type="submit">close</button></form>
       </dialog>
     </main>
+
+    <!-- Songs: collect reference songs from screenshots or search -->
+    <main id="view-songs" class="lib" hidden></main>
 
     <!-- Live code: the original Strudel editor -->
     <main id="view-code" class="app" hidden>

@@ -374,9 +374,27 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     if (['style', 'scale', 'root'].includes(e.target.name)) fillProgressions()
   })
 
-  function openArranger() {
-    // Offer to stay in the song's key when adding to it.
-    if (store.project.clips.length) field('root').value = String(store.project.key.root)
+  // Set when the arranger is opened from a saved song: its tempo (and key,
+  // if known) replace the style's own. Only the feel is borrowed — the notes
+  // are still written from scratch.
+  let like = null
+  const fromEl = $(root, '#st-arr-from')
+
+  function openArranger(preset = null) {
+    like = preset
+    if (like?.key) {
+      field('root').value = String(like.key.root)
+      field('scale').value = like.key.scale
+    } else if (store.project.clips.length) {
+      // Offer to stay in the song's key when adding to it.
+      field('root').value = String(store.project.key.root)
+    }
+    fromEl.hidden = !like
+    if (like) {
+      fromEl.textContent = like.bpm
+        ? `At the tempo of “${like.title}” — ${like.bpm} bpm${like.key ? ', in its key' : ''}. New notes; nothing is copied from the song.`
+        : `For “${like.title}”. Its tempo is not set yet (tap it in the songs tab), so the style's own tempo is used.`
+    }
     fillProgressions()
     arr.dialog.returnValue = 'cancel'
     arr.dialog.showModal()
@@ -404,7 +422,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
       if (fresh) {
         p.tracks = []
         p.clips = []
-        p.bpm = song.bpm
+        p.bpm = like?.bpm ? clamp(like.bpm, 40, 220) : song.bpm
         p.loop = { on: false, start: 0, end: bar * 4 }
         p.name = `${STYLES[style].name.split(' ')[0].toLowerCase()} in ${chordName(song.key, 0)}`
       }
@@ -641,7 +659,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     save: saveFile,
     open: () => el.file.click(),
     wav: exportWav,
-    arrange: openArranger,
+    arrange: () => openArranger(),
     help: () => el.help.showModal()
   }
 
@@ -835,5 +853,5 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   requestAnimationFrame(frame)
 
   // Handy in the console and for automated checks.
-  return { store, engine, transport, actions, commands, renderSong, getEvents }
+  return { store, engine, transport, actions, commands, renderSong, getEvents, arrangeLike: (preset) => openArranger(preset) }
 }
