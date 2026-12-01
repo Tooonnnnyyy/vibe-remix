@@ -9,6 +9,10 @@ import { createTimeline } from './timeline.js'
 import { createPianoRoll } from './pianoroll.js'
 import { createKeyboard } from './keyboard.js'
 import { createInstrumentPanel } from './instrument-panel.js'
+import { createConsole } from './console.js'
+import { applyOps, describeProject, tidyOps, unvettedCode } from './ops.js'
+import { readScript, scriptFile } from './presets.js'
+import { accessCode, askAssistant } from '../assist/client.js'
 import { buildDemo } from './demo.js'
 import { BUILTIN_PATCHES, resolvePatch } from './instruments.js'
 import { createAudioStore } from './audio-store.js'
@@ -40,7 +44,7 @@ import { esc, isTyping } from './dom.js'
 const STORAGE_KEY = 'vibe-remix:studio:v1'
 const $ = (root, sel) => root.querySelector(sel)
 
-export function initStudio(root, { getAudioContext, strudelBridge, patternToNotes }) {
+export function initStudio(root, { getAudioContext, strudelBridge, patternToNotes, assistant = askAssistant }) {
   const ctx = getAudioContext()
   const engine = new AudioEngine(ctx, { strudel: strudelBridge })
   const store = createStore(loadSaved() ?? buildDemo())
@@ -619,23 +623,92 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     redo: () => store.redo() || toast('Nothing to redo.')
   }
 
+  // ---- scripts: presets, the assistant, import and export -----------------
+
+  // Run operations as one undoable step and record the ones that worked in
+  // the song's script. A script that opens with song_new rebuilds the song,
+  // so it replaces the recorded script; anything else is added to it.
+  function runOps(ops) {
+    const steps = structuredClone(ops) // running fills in seeds; leave the caller's copy alone
+    const fresh = steps[0]?.op === 'song_new'
+    if (fresh) {
+      transport.stop({ rewindTo: 0 })
+      patterns.clear()
+    }
+    const results = store.change((p) => {
+      const log = applyOps(p, steps)
+      const done = tidyOps(steps.filter((_, i) => log[i].ok))
+      p.script = fresh ? done : [...(p.script ?? []), ...done]
+      return log
+    })
+    if (fresh || !selectedTrack()) {
+      // Prefer a track left empty for playing along, then the tune.
+      const { tracks, clips } = store.project
+      const pick = tracks.find((t) => !clips.some((c) => c.trackId === t.id)) ?? tracks.find((t) => t.gen?.part === 'melody') ?? tracks[0]
+      select({ trackId: pick?.id ?? null, clipId: null })
+    }
+    return results
+  }
+
+  // Code clips are programs. Ours and plain patterns run as they are; anything
+  // else that came from a file or a paste needs a deliberate yes first.
+  function confirmCode(ops) {
+    const risky = unvettedCode(ops)
+    if (!risky.length) return true
+    return confirm(`This script contains ${risky.length} code clip${risky.length > 1 ? 's' : ''} that ${risky.length > 1 ? 'are' : 'is'} more than a plain pattern. The code will run in this page.\n\nOnly continue if you wrote it or trust where it came from.`)
+  }
+
+  function runScript(ops, { ask: needsYes = false } = {}) {
+    if (needsYes && !confirmCode(ops)) return null
+    return runOps(ops)
+  }
+
+  function runPreset(preset) {
+    const results = runOps(preset.ops)
+    transport.play(0)
+    updateBar()
+    return results
+  }
+
+  // Ask the assistant for a change. It answers with operations; they run here.
+  async function ask(prompt) {
+    const state = describeProject(store.project, { selectedTrackId: store.view.selectedTrackId, playheadBeat: Math.max(0, transport.currentBeat()) })
+    const answer = await assistant(prompt, state)
+    if (answer.error) return answer
+    // Never run code the assistant wrote unless it is a plain pattern.
+    const blocked = unvettedCode(answer.ops)
+    const ops = answer.ops.filter((op) => !blocked.includes(op))
+    return { say: answer.say, log: ops.length ? runOps(ops) : [], blocked: blocked.length }
+  }
+
+  function exportScript(ops) {
+    download(new Blob([JSON.stringify(scriptFile(store.project.name, ops), null, 2)], { type: 'application/json' }), `${fileStem()}.vibescript.json`)
+  }
+
   // ---- views ---------------------------------------------------------------
 
   const timeline = createTimeline($(root, '#st-timeline'), { store, actions })
   const roll = createPianoRoll($(root, '#st-roll'), { store, actions })
   const inst = createInstrumentPanel($(root, '#st-inst'), { store, actions })
   const keyboard = createKeyboard($(root, '#st-keys'), { store, actions, isActive })
+  const con = createConsole($(root, '#st-console'), { store, accessCode, actions: { runPreset, runScript, ask, readScript, exportScript } })
 
   function setPanel(panel) {
     store.view.panel = panel
     $(root, '#st-roll').hidden = panel !== 'clip'
     $(root, '#st-inst').hidden = panel !== 'instrument'
+    $(root, '#st-console').hidden = panel !== 'console'
     for (const tab of root.querySelectorAll('[data-panel]')) {
       const on = tab.dataset.panel === panel
       tab.setAttribute('aria-selected', on)
       tab.classList.toggle('is-on', on)
     }
+    renderPanel()
+  }
+  function renderPanel() {
+    const { panel } = store.view
     if (panel === 'instrument') inst.render()
+    else if (panel === 'console') con.render()
     else roll.render()
   }
 
@@ -686,7 +759,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
 
   function syncMixer() {
     const audible = audibleTrackIds(store.project)
-    for (const track of store.project.tracks) engine.setChannel(track.id, { ...track, mute: !audible.has(track.id) })
+    for (const track of store.project.tracks) engine.setChannel(track.id, { ...track, mute: !audible.has(track.id), bpm: store.project.bpm })
     for (const id of [...engine.channels.keys()]) if (!findTrack(store.project, id)) engine.removeChannel(id)
   }
 
@@ -745,8 +818,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     if (kind === 'mix') return
     if (kind === 'view') timeline.updateSelection()
     else timeline.render()
-    if (store.view.panel === 'instrument') inst.render()
-    else roll.render()
+    renderPanel()
     keyboard.refresh()
     updateBar()
   })
@@ -784,6 +856,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     open: () => el.file.click(),
     wav: exportWav,
     arrange: () => openArranger(),
+    console: () => setPanel('console'),
     help: () => el.help.showModal()
   }
 
@@ -884,12 +957,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     const offline = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate)
     const offlineEngine = new AudioEngine(offline)
     const audible = audibleTrackIds(project)
-    for (const track of project.tracks) {
-      const ch = offlineEngine.channel(track.id)
-      ch.volume.gain.value = audible.has(track.id) ? track.volume : 0
-      ch.pan.pan.value = track.pan
-      ch.send.gain.value = track.reverb
-    }
+    for (const track of project.tracks) offlineEngine.setChannel(track.id, { ...track, mute: !audible.has(track.id), bpm: project.bpm }, true)
     let skipped = 0
     for (const e of getEvents()) {
       if (e.audio) {
@@ -999,5 +1067,5 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   requestAnimationFrame(frame)
 
   // Handy in the console and for automated checks.
-  return { store, engine, transport, actions, commands, renderSong, getEvents, audio, arrangeLike: (preset) => openArranger(preset) }
+  return { store, engine, transport, actions, commands, renderSong, getEvents, audio, arrangeLike: (preset) => openArranger(preset), runScript, runPreset, ask }
 }

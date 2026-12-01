@@ -54,6 +54,15 @@ const ABOUT = {
   audio: 'A track for imported recordings. Its level is the track volume; each clip has its own level in the clip editor.'
 }
 
+// Effects on the track's channel, after the instrument: [key, label, min, max, logarithmic?, value when unset]
+const EFFECTS = [
+  ['filter.freq', 'filter cutoff', 80, 16000, true, 1200],
+  ['drive', 'drive', 0, 1, false, 0],
+  ['delay.mix', 'echo', 0, 1, false, 0],
+  ['delay.time', 'echo time (beats)', 0.125, 2, false, 0.75],
+  ['delay.feedback', 'echo repeats', 0, 0.85, false, 0.35]
+]
+
 const get = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj)
 function set(obj, path, value) {
   const keys = path.split('.')
@@ -68,6 +77,14 @@ const toSlider = (v, min, max, log) =>
   Math.round((log ? Math.log(Math.max(v, min) / min) / Math.log(max / min) : (v - min) / (max - min)) * STEPS)
 const fromSlider = (s, min, max, log) => (log ? min * (max / min) ** (s / STEPS) : min + ((max - min) * s) / STEPS)
 const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3).replace(/0+$/, '').replace(/\.$/, ''))
+
+// Write one effect setting, creating its group with sensible companions.
+function setEffect(track, path, value) {
+  const fx = (track.fx = { ...track.fx })
+  if (path === 'drive') fx.drive = value
+  else if (path === 'filter.freq') fx.filter = { type: 'lowpass', ...fx.filter, freq: value }
+  else if (path.startsWith('delay.')) fx.delay = { mix: 0, time: 0.75, feedback: 0.35, ...fx.delay, [path.slice(6)]: value }
+}
 
 export function createInstrumentPanel(root, { store, actions }) {
   const track = () => findTrack(store.project, store.view.selectedTrackId)
@@ -110,6 +127,19 @@ export function createInstrumentPanel(root, { store, actions }) {
           <input type="range" min="0" max="1" step="0.01" value="${t.reverb}" data-track="reverb"><output>${fmt(t.reverb)}</output></label>
         ${sliders}
       </div>
+      <div class="inst__fx">
+        <span class="inst__fx-title">effects on this track</span>
+        <label class="knob knob--pick"><span class="knob__label">filter</span>
+          <select data-fx-filter aria-label="filter type">
+            ${[['off', 'off'], ['lowpass', 'low-pass — darker, warmer'], ['highpass', 'high-pass — thinner, lighter']].map(([v, l]) => `<option value="${v}"${(t.fx?.filter?.type ?? 'off') === v ? ' selected' : ''}>${l}</option>`).join('')}
+          </select><output></output></label>
+        ${EFFECTS.map(([path, label, min, max, log, unset]) => {
+          const value = get(t.fx, path) ?? unset
+          return `<label class="knob"><span class="knob__label">${esc(label)}</span>
+          <input type="range" min="0" max="${STEPS}" value="${toSlider(value, min, max, log)}" data-fx="${path}" data-min="${min}" data-max="${max}" data-log="${log ? 1 : ''}"${path === 'filter.freq' && !t.fx?.filter ? ' disabled' : ''}>
+          <output>${fmt(value)}</output></label>`
+        }).join('')}
+      </div>
       <details class="inst__json">
         <summary>patch as JSON — edit anything (oscillators, harmonics, FM, formants …)</summary>
         <textarea spellcheck="false" aria-label="instrument patch as JSON">${esc(JSON.stringify(patch, null, 2))}</textarea>
@@ -126,6 +156,9 @@ export function createInstrumentPanel(root, { store, actions }) {
     if (el.dataset.track) {
       value = Number(el.value)
       t[el.dataset.track] = value
+    } else if (el.dataset.fx) {
+      value = Number(fromSlider(Number(el.value), Number(el.dataset.min), Number(el.dataset.max), !!el.dataset.log).toFixed(3))
+      setEffect(t, el.dataset.fx, value)
     } else {
       value = fromSlider(Number(el.value), Number(el.dataset.min), Number(el.dataset.max), !!el.dataset.log)
       set(actions.ownPatch(t.instrument), el.dataset.path, Number(value.toFixed(4)))
@@ -138,6 +171,16 @@ export function createInstrumentPanel(root, { store, actions }) {
     const t = track()
     if (!t) return
     if (e.target.type === 'range') store.end('mix')
+    else if ('fxFilter' in e.target.dataset) {
+      const type = e.target.value
+      store.change(() => {
+        const fx = (t.fx = { ...t.fx })
+        if (type === 'off') delete fx.filter
+        else fx.filter = { type, freq: fx.filter?.freq ?? (type === 'lowpass' ? 1200 : 300) }
+      })
+      root.dataset.for = '' // the cutoff slider switches on or off
+      render()
+    }
     else if (e.target.classList.contains('inst__pick')) actions.setInstrument(t.id, e.target.value)
   })
 

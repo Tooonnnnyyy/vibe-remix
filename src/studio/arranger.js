@@ -174,7 +174,10 @@ export function arrange({ style = 'pop', key, bars = 16, progression, parts = PA
   key = { root: key?.root ?? 0, scale: SCALES[key?.scale] ? key.scale : def.scale }
   bars = Math.max(4, Math.round(bars / 4) * 4)
   const options = progressionsFor(key)
-  const chosen = options.find((p) => p.id === progression) ?? pick(rng, options)
+  // Always draw, even when the progression is named: the same seed must give
+  // the same notes whether the progression was chosen by name or by chance.
+  const drawn = pick(rng, options)
+  const chosen = options.find((p) => p.id === progression) ?? drawn
   const chordAt = (bar) => chosen.degrees[bar % chosen.degrees.length]
   const size = def.seventh ? 4 : 3
   const swing = (t) => (def.swing && Math.abs((t % 1) - 0.5) < 1e-6 ? t + def.swing : t)
