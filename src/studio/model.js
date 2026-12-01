@@ -28,6 +28,7 @@ export function createProject(overrides = {}) {
     beatsPerBar: 4,
     loop: { on: false, start: 0, end: 16 },
     key: { root: 0, scale: 'major' }, // what "in key" means for scale lock, chords and the arranger
+    audio: {}, // imported recordings by id: { name, duration, bpm, firstBeat, key, peaks } (the sound itself is stored by the browser)
     tracks: [],
     clips: [],
     patches: {},
@@ -69,8 +70,8 @@ export function addClip(project, { trackId, start = 0, length = 4, kind = 'notes
     start,
     length,
     offset: 0,
-    kind, // 'notes' (drawn or recorded) | 'pattern' (generated from Strudel code)
-    name: kind === 'pattern' ? 'pattern' : 'clip',
+    kind, // 'notes' (drawn or recorded) | 'pattern' (generated from Strudel code) | 'audio' (a window onto a recording)
+    name: kind === 'pattern' ? 'pattern' : kind === 'audio' ? 'audio' : 'clip',
     notes: [],
     code: kind === 'pattern' ? 'note("c4 e4 g4 e4")' : '',
     cycleBeats: 4,
@@ -158,13 +159,36 @@ export function compile(project, { notesFor = (clip) => clip.notes } = {}) {
     if (!audible.has(clip.trackId)) continue
     const track = findTrack(project, clip.trackId)
     if (!track) continue
+    if (clip.kind === 'audio') {
+      // One event for the whole window; `offset` says where in the recording it starts.
+      if (project.audio?.[clip.audioId]) {
+        events.push({ time: clip.start, dur: clip.length, audio: clip.audioId, offset: clip.offset, v: clip.gain ?? 1, trackId: track.id, instrument: track.instrument })
+      }
+      continue
+    }
     for (const note of visibleNotes(clip, notesFor(clip) ?? [])) {
       events.push({ ...note, trackId: track.id, instrument: track.instrument })
     }
   }
-  events.sort((a, b) => a.time - b.time || a.n - b.n)
+  events.sort((a, b) => a.time - b.time || (a.n ?? -1) - (b.n ?? -1))
   return events
 }
+
+// A recording plays at its own speed, so its length in beats depends on the
+// tempo. Changing the tempo keeps every audio clip on the same seconds of
+// sound by rescaling its window; where the clip starts on the grid stays put.
+export function setBpm(project, bpm) {
+  const ratio = bpm / project.bpm
+  for (const clip of project.clips) {
+    if (clip.kind !== 'audio') continue
+    clip.length *= ratio
+    clip.offset *= ratio
+  }
+  project.bpm = bpm
+}
+
+// How many beats a whole recording lasts at the project's tempo.
+export const audioBeats = (project, asset) => (asset.duration * project.bpm) / 60
 
 export function projectLength(project) {
   return project.clips.reduce((max, clip) => Math.max(max, clipEnd(clip)), 0)
@@ -214,6 +238,20 @@ export function normalizeProject(raw) {
       if (patch && typeof patch === 'object' && typeof patch.model === 'string') project.patches[id] = patch
     }
   }
+  if (raw.audio && typeof raw.audio === 'object') {
+    for (const [id, a] of Object.entries(raw.audio)) {
+      if (!a || typeof a !== 'object' || !(Number(a.duration) > 0)) continue
+      const root = Number(a.key?.root)
+      project.audio[id] = {
+        name: typeof a.name === 'string' ? a.name.slice(0, 120) : 'audio',
+        duration: Number(a.duration),
+        bpm: Number(a.bpm) > 0 ? Number(a.bpm) : null,
+        firstBeat: num(a.firstBeat, 0, 0),
+        key: Number.isInteger(root) && root >= 0 && root < 12 ? { root, scale: a.key.scale === 'minor' ? 'minor' : 'major' } : null,
+        peaks: Array.isArray(a.peaks) ? a.peaks.slice(0, 40000).map((v) => num(v, 0, 0, 1)) : []
+      }
+    }
+  }
   const ids = new Set()
   for (const t of Array.isArray(raw.tracks) ? raw.tracks : []) {
     if (!t || typeof t !== 'object') continue
@@ -233,7 +271,8 @@ export function normalizeProject(raw) {
   }
   for (const c of Array.isArray(raw.clips) ? raw.clips : []) {
     if (!c || typeof c !== 'object' || !ids.has(c.trackId)) continue
-    const kind = c.kind === 'pattern' ? 'pattern' : 'notes'
+    const kind = c.kind === 'pattern' ? 'pattern' : c.kind === 'audio' ? 'audio' : 'notes'
+    if (kind === 'audio' && !project.audio[c.audioId]) continue
     const clip = {
       id: uid('clip'),
       trackId: c.trackId,
@@ -245,6 +284,10 @@ export function normalizeProject(raw) {
       notes: [],
       code: typeof c.code === 'string' ? c.code : '',
       cycleBeats: num(c.cycleBeats, 4, 0.25, 64)
+    }
+    if (kind === 'audio') {
+      clip.audioId = c.audioId
+      clip.gain = num(c.gain, 1, 0, 2)
     }
     for (const n of Array.isArray(c.notes) ? c.notes : []) {
       if (!n || !Number.isFinite(n.t) || !Number.isFinite(n.n)) continue

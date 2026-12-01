@@ -62,8 +62,24 @@ export class Transport {
     this.position = from
     this.segments = [{ t0: this.ctx.currentTime + START_DELAY, b0: from, spb: this.secondsPerBeat }]
     this.cursor = from
+    this.startSustained(from)
     this.timer = setInterval(() => this.tick(), TICK_MS)
     this.tick()
+  }
+
+  // Recordings are long: one that began before `beat` and is still running
+  // there has to start part-way through. (Notes that began earlier are just
+  // skipped — nobody misses the tail of one note.)
+  startSustained(beat) {
+    const { events, loop } = this.getState()
+    const seg = this.segments[this.segments.length - 1]
+    const looping = loop.on && !this.recording && loop.end - loop.start >= 0.25
+    for (const event of events) {
+      if (event.time >= beat - 1e-6) break
+      if (!event.audio || event.time + event.dur <= beat + 1e-6) continue
+      const end = looping && beat < loop.end ? Math.min(event.time + event.dur, loop.end) : event.time + event.dur
+      this.schedule({ ...event, skip: beat - event.time }, this.timeAt(beat), (end - beat) * seg.spb)
+    }
   }
 
   // Stop where we are (pause). `rewindTo` moves the playhead afterwards.
@@ -90,6 +106,7 @@ export class Transport {
     this.onJump?.()
     this.segments = [{ t0: this.ctx.currentTime + START_DELAY, b0: target, spb: this.secondsPerBeat }]
     this.cursor = target
+    this.startSustained(target)
   }
 
   // Tempo changed mid-playback: keep the current beat, change the rate.
@@ -114,7 +131,9 @@ export class Transport {
       if (until > this.cursor) {
         for (let i = firstEventAt(events, this.cursor); i < events.length && events[i].time < until - 1e-6; i++) {
           const event = events[i]
-          this.schedule(event, this.timeAt(event.time), event.dur * seg.spb)
+          // A note may ring past the end of a loop; a recording must stop there.
+          const dur = looping && event.audio && event.time < loop.end ? Math.min(event.dur, loop.end - event.time) : event.dur
+          this.schedule(event, this.timeAt(event.time), dur * seg.spb)
         }
         if (this.metronome || this.recording) {
           for (let beat = Math.ceil(this.cursor - 1e-6); beat < until - 1e-6; beat++) {
@@ -126,6 +145,7 @@ export class Transport {
       if (!wraps) break
       this.segments.push({ t0: this.timeAt(loop.end), b0: loop.start, spb: seg.spb })
       this.cursor = loop.start
+      this.startSustained(loop.start)
     }
 
     // Past the last clip (plus a bar for tails to ring out): stop and rewind.

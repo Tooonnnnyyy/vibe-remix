@@ -406,6 +406,19 @@ body[data-mode='studio'] {
   background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(255, 255, 255, 0.05) 8px 16px);
 }
 
+.clip__wave {
+  position: absolute;
+  inset: 15px 0 2px;
+  width: 100%;
+  height: calc(100% - 17px);
+  pointer-events: none;
+}
+
+.clip__wave polygon {
+  fill: color-mix(in srgb, var(--c) 75%, #fff);
+  opacity: 0.85;
+}
+
 .clip--error {
   border-color: var(--rec);
   border-style: dashed;
@@ -727,6 +740,30 @@ body[data-mode='studio'] {
   width: 1px;
   background: #fff;
   pointer-events: none;
+}
+
+.roll__audio {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px;
+}
+
+.roll__heard {
+  margin: 0 0 10px;
+}
+
+.roll__heard b {
+  color: var(--accent-2);
+}
+
+.roll__heard .is-error {
+  color: var(--rec);
+}
+
+.btn-s:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .roll__codewrap {

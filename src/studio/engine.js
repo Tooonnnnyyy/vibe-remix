@@ -129,6 +129,7 @@ export class AudioEngine {
       else if (patch.model === 'pluck') this._bufferVoice(voice, patch, midi, velocity, at, 'pluck')
       else if (patch.model === 'drums') this._drumVoice(voice, patch, midi, velocity, at)
       else if (patch.model === 'strudel') this._strudelVoice(voice, patch, midi, velocity, at, hold)
+      else if (patch.model === 'audio') return this._dispose(voice), voice // an audio track has no notes to play
       else this._synthVoice(voice, patch, midi, velocity, at)
     } catch (err) {
       console.error('[studio] could not start note', err)
@@ -137,6 +138,33 @@ export class AudioEngine {
     }
     this.voices.add(voice)
     if (this.voices.size > MAX_VOICES) this.voices.values().next().value.kill()
+    return voice
+  }
+
+  // Play part of a recording: `offset` seconds in, for `duration` seconds.
+  // Short fades at both ends keep a cut in the middle of a sound from clicking.
+  playBuffer(buffer, time, offset, duration, channelId = 'main', gain = 1) {
+    const ctx = this.ctx
+    const at = Math.max(time, ctx.currentTime)
+    const length = Math.min(duration, buffer.duration - offset)
+    const voice = this._voice({ env: { r: 0.02 } }, channelId, at)
+    if (!(length > 0.005)) {
+      this._dispose(voice)
+      return voice
+    }
+    const src = voice.own(ctx.createBufferSource())
+    src.buffer = buffer
+    const level = this._gain(voice, 0)
+    const fade = Math.min(0.008, length / 4)
+    level.gain.setValueAtTime(0, at)
+    level.gain.linearRampToValueAtTime(gain, at + fade)
+    level.gain.setValueAtTime(gain, at + length - fade)
+    level.gain.linearRampToValueAtTime(0, at + length)
+    src.connect(level)
+    level.connect(voice.rel)
+    src.start(at, Math.max(0, offset), length)
+    voice.oneShot = true // it ends by itself; note-off does not apply
+    this.voices.add(voice)
     return voice
   }
 

@@ -53,6 +53,7 @@
           <button class="btn-s" data-bar="loop-sel" type="button" title="loop the selected clip">loop clip</button>
           <button class="btn-s" data-bar="clip" type="button" title="add an empty clip at the playhead on the selected track (or double-click a lane)">+ clip</button>
           <button class="btn-s" data-bar="pattern" type="button" title="add a clip whose notes come from Strudel code">+ code clip</button>
+          <button class="btn-s" data-bar="audio" type="button" title="add a recording you have the right to use (MP3, WAV, M4A …) — or drop the file on the timeline. Its tempo and key are estimated.">+ audio</button>
         </div>
         <button class="btn-s btn-s--magic" data-bar="arrange" type="button" title="write chords, bass, drums and a tune for me">✨ arrange</button>
         <div class="bar__group">
@@ -73,6 +74,7 @@
           <button class="btn-s" data-bar="help" type="button" aria-label="help and shortcuts">?</button>
         </div>
         <input id="st-file" type="file" accept=".json,application/json" hidden />
+        <input id="st-audio" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus" multiple hidden />
       </section>
 
       <section class="tl" id="st-timeline" aria-label="timeline"></section>
@@ -143,6 +145,8 @@
             <kbd>Ctrl/⌘ K</kbd> split at playhead · <kbd>Ctrl/⌘ D</kbd> duplicate · <kbd>Ctrl/⌘ C</kbd>/<kbd>V</kbd> copy / paste at playhead · <kbd>Delete</kbd></dd>
           <dt>Notes</dt>
           <dd>click the grid: add · drag: move · right edge: length · double-click: delete · arrow keys: nudge · <kbd>Ctrl/⌘ A</kbd> select all</dd>
+          <dt>Recordings</dt>
+          <dd><b>+ audio</b> (or drop a file on the timeline) adds a recording you have the right to use. Its tempo and key are estimated; move, trim and split it like any clip.</dd>
           <dt>Loop</dt>
           <dd><kbd>Shift</kbd>+drag in the ruler marks the loop; drag its ends to adjust</dd>
           <dt>Everything</dt>

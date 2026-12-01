@@ -38,6 +38,7 @@ const CONTROLS = {
     ['env.r', 'release', 0.03, 2, true]
   ],
   drums: [['gain', 'level', 0, 2]],
+  audio: [],
   strudel: [
     ['gain', 'level', 0, 2],
     ['env.r', 'release', 0.03, 2, true]
@@ -49,7 +50,8 @@ const ABOUT = {
   piano: 'Struck-string model: stiff-string partials, each with its own decay.',
   pluck: 'Karplus–Strong: a burst of noise circulating in a tuned delay line.',
   drums: 'Synthesized kit. Each MIDI note is one drum (36 kick, 38 snare, 42 hat …).',
-  strudel: 'Recorded samples from the Strudel library, downloaded on first use.'
+  strudel: 'Recorded samples from the Strudel library, downloaded on first use.',
+  audio: 'A track for imported recordings. Its level is the track volume; each clip has its own level in the clip editor.'
 }
 
 const get = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj)
