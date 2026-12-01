@@ -1,5 +1,7 @@
 # vibe.remix
 
+**Live: [vibe-remix.vercel.app](https://vibe-remix.vercel.app)**
+
 Play, arrange and live-code music in the browser. Two views share one audio
 engine:
 
@@ -29,8 +31,10 @@ pattern) and press ▶ play; `ctrl/cmd + enter` also plays.
 npm test          # unit tests (model, transport, instruments, arranger, audio analysis, song library)
 ```
 
-Pushes to `main` are tested, built and published to GitHub Pages by
-`.github/workflows/deploy-pages.yml`.
+Every push to `main` goes live at [vibe-remix.vercel.app](https://vibe-remix.vercel.app)
+by itself (the repository is linked to a Vercel project). Tests and a build
+also run on every pull request and push (`.github/workflows/deploy-pages.yml`);
+that workflow can publish to GitHub Pages as well, if Pages is ever switched on.
 
 To make a production build:
 
