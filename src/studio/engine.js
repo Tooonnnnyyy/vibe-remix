@@ -162,6 +162,12 @@ export class AudioEngine {
     if (delay) set(ch.delay.delayTime, clamp((delay.time * 60) / bpm, 0.01, 4))
   }
 
+  // Turn the music down while someone is speaking to the assistant (or it is
+  // speaking back), and bring it up again afterwards.
+  duck(on) {
+    this.master.gain.setTargetAtTime(on ? 0.22 : 0.9, this.ctx.currentTime, on ? 0.04 : 0.15)
+  }
+
   removeChannel(id) {
     const ch = this.channels.get(id)
     if (!ch) return

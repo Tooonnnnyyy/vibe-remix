@@ -671,14 +671,36 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   }
 
   // Ask the assistant for a change. It answers with operations; they run here.
-  async function ask(prompt) {
+  // `history` is the conversation so far; `signal` cancels the request.
+  async function ask(prompt, { history = [], signal } = {}) {
     const state = describeProject(store.project, { selectedTrackId: store.view.selectedTrackId, playheadBeat: Math.max(0, transport.currentBeat()) })
-    const answer = await assistant(prompt, state)
+    const answer = await assistant(prompt, state, { history, signal })
     if (answer.error) return answer
     // Never run code the assistant wrote unless it is a plain pattern.
     const blocked = unvettedCode(answer.ops)
     const ops = answer.ops.filter((op) => !blocked.includes(op))
-    return { say: answer.say, log: ops.length ? runOps(ops) : [], blocked: blocked.length }
+    const log = ops.length ? runOps(ops) : []
+    // A change can be taken back from its answer for as long as it is still
+    // the latest edit; this marks the song's revision right after it.
+    const changed = log.some((line) => line.ok)
+    return { say: answer.say, log, blocked: blocked.length, options: answer.options ?? [], undoMark: changed ? store.rev : null }
+  }
+
+  function undoAnswer(mark) {
+    if (mark === null || store.rev !== mark) return false
+    return store.undo()
+  }
+
+  // Spoken or typed one-word commands that need no assistant.
+  function command(name) {
+    if (name === 'play') {
+      if (!transport.playing) transport.play()
+    } else if (name === 'stop') transport.stop()
+    else if (name === 'undo') commands.undo()
+    else if (name === 'redo') commands.redo()
+    else return false
+    updateBar()
+    return true
   }
 
   function exportScript(ops) {
@@ -691,7 +713,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   const roll = createPianoRoll($(root, '#st-roll'), { store, actions })
   const inst = createInstrumentPanel($(root, '#st-inst'), { store, actions })
   const keyboard = createKeyboard($(root, '#st-keys'), { store, actions, isActive })
-  const con = createConsole($(root, '#st-console'), { store, accessCode, actions: { runPreset, runScript, ask, readScript, exportScript } })
+  const con = createConsole($(root, '#st-console'), { store, accessCode, actions: { runPreset, runScript, ask, undoAnswer, command, readScript, exportScript, duck: (on) => engine.duck(on) } })
 
   function setPanel(panel) {
     store.view.panel = panel

@@ -21,18 +21,20 @@ export const accessCode = {
 }
 
 /**
- * @returns {Promise<{ say, ops } | { error, message }>} — never throws; a
+ * @returns {Promise<{ say, ops, options } | { error, message }>} — never throws; a
  *   failure comes back as { error, message } with words fit to show a person.
  */
-export async function askAssistant(prompt, state, { fetchFn = fetch, endpoint = `${import.meta.env?.BASE_URL ?? '/'}api/assist` } = {}) {
+export async function askAssistant(prompt, state, { history = [], signal, fetchFn = fetch, endpoint = `${import.meta.env?.BASE_URL ?? '/'}api/assist` } = {}) {
   let response
   try {
     response = await fetchFn(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, state, code: accessCode.get() || undefined })
+      body: JSON.stringify({ prompt, state, history, code: accessCode.get() || undefined }),
+      signal
     })
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') return { error: 'cancelled', message: 'Cancelled.' }
     return { error: 'offline', message: 'Could not reach the assistant. Check your connection.' }
   }
   let data = null

@@ -179,6 +179,29 @@ The operations are `song_new`, `song_set`, `arrange`, `track_add`, `track_set`,
 `transpose`, `section_repeat`, `section_remove`, `clips_clear` and `loop`;
 `src/studio/ops.js` describes each one's fields.
 
+**A conversation, typed or spoken.** The assistant keeps the last eight turns
+in mind, so "more", "not that much" and "the other one" work. When a request
+could mean very different things it asks first and offers answers to tap;
+otherwise it makes the change and suggests next steps. **↶ undo that change**
+takes an answer back while it is still the latest edit. For the selected
+track it also sees the notes themselves (up to 128 per clip, 256 in all), so
+"end the tune higher" can be done precisely.
+
+- **🎙 talk** listens for one spoken request. **☎ call** is hands-free: it
+  keeps listening, reads each answer aloud, turns the music down while either
+  side is speaking, and ends when you say "hang up", after a long silence, or
+  after 40 requests.
+- "play", "stop", "undo", "redo" (播放, 暂停, 撤销, 重做) are carried out on the
+  spot and never reach the assistant. Noise and half-words are not sent.
+- Voice uses the browser's own speech recognition (Chrome, Edge, Safari;
+  not Firefox). Most browsers send the audio to their speech service to turn
+  it into text; the app only ever sends the text. Typing works everywhere.
+
+This follows what assistants built into other music tools do — Suno's Studio
+Chat (sees the selection, asks before guessing, edits are undoable), MAGDA
+(requests become commands in the app's own language; notes are sent with caps)
+and DAWZY (state is read fresh before each change; every change is reversible).
+
 **Effects.** Each track has a filter (low-pass or high-pass), drive, an echo
 timed in beats, and reverb, in the **instrument & effects** tab. The
 `track_fx` operation sets the same things.
@@ -204,12 +227,13 @@ the assistant says it is not switched on. Set these in the host's environment
 | `ASSIST_MODEL` | optional. Defaults to `claude-opus-5-5`. |
 | `ASSIST_EFFORT` | optional. `low` (default), `medium` or `high`. |
 
-A request sends the sentence and a compact description of the song (tempo, key,
-track and clip names — never audio). Requests are capped at 600 characters and
+A request sends the sentence, the recent conversation and a compact
+description of the song (tempo, key, track and clip names, the selected track's
+notes — never audio). In a call every spoken request is one billed request. Requests are capped at 600 characters and
 the reply at 8,000 tokens. If a safety classifier declines a request, the API is
 allowed to retry it on its default fallback model. To try the screen locally
 without a key, run `ASSIST_FAKE=1 npm run dev`: a stand-in that knows the words
-"slower", "echo", "code" and "ghost".
+"slower", "more", "echo", "new song", "notes", "code" and "ghost".
 
 ### How the studio is built
 
@@ -226,7 +250,7 @@ without a key, run `ASSIST_FAKE=1 npm run dev`: a stand-in that knows the words
 | `src/studio/ops.js` | operations: the one vocabulary shared by presets, the assistant and scripts |
 | `src/studio/presets.js` | the preset scripts, and reading and writing script files |
 | `src/studio/console.js` | the console view: presets, assistant, script |
-| `src/assist/`, `api/assist.js` | the assistant: what it is told (`protocol.js`), the browser side (`client.js`), the server function |
+| `src/assist/`, `api/assist.js` | the assistant: what it is told (`protocol.js`), the browser side (`client.js`), talking and listening (`voice.js`), the server function |
 | `src/studio/music.js` | notes, scales, chords |
 | `src/studio/timeline.js`, `pianoroll.js`, `keyboard.js`, `instrument-panel.js` | the four views |
 | `src/studio/studio.js` | wires views, store, engine and transport together |

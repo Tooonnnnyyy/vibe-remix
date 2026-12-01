@@ -6,6 +6,8 @@ import { PARTS } from '../studio/arranger.js'
 
 export const MAX_PROMPT_CHARS = 600
 export const MAX_STATE_CHARS = 24000
+export const MAX_HISTORY_TURNS = 8
+export const MAX_OPTIONS = 4
 
 // Fields of an operation, by type. In the reply they travel in a compact
 // form with no optional fields — text is '' when unused, numbers and flags
@@ -24,8 +26,15 @@ export const SYSTEM_PROMPT = `You are the assistant built into Vibe Remix, a mus
 You cannot hear the song and you cannot touch the screen. The only way you change anything is by returning operations, which the app carries out in order. Each request comes with the current state of the song as JSON: tempo, key, tracks, and the clips on each track.
 
 Reply with:
-- "say": one or two short sentences, in the language the person wrote in, telling them in plain words what you changed. Use everyday terms ("slower", "warmer", "the tune moves higher") rather than theory. If part of the request cannot be done, say which part and what they could do instead.
+- "say": one or two short sentences, in the language the person used, telling them in plain words what you changed. Use everyday terms ("slower", "warmer", "the tune moves higher") rather than theory. If part of the request cannot be done, say which part and what they could do instead. The app may read this aloud, so write it as speech: no lists, symbols or track jargon.
 - "ops": the operations, in the order they should run. An empty list is right when nothing should change.
+- "options": short phrases the person can tap or say next, in their language, each a complete request of at most 40 characters. After a change, offer up to three natural next steps ("add an echo to the tune", "make the drums busier"). When you asked a question, these are the possible answers. An empty list is fine.
+
+This is a conversation. Earlier turns come with each request as "Conversation so far": what the person asked, what you said, and what the app then did. Use it to understand "more", "again", "not that much", "the other one", "go back to how it was" and answers to a question you asked. The song state is always the current truth — the person may have edited the song by hand since your last turn.
+
+Ask before guessing when a request could mean clearly different things and a wrong guess would cost the person something: replacing the whole song, removing parts, or rewriting a part they may like. Then return no operations, ask one short question in "say", and put two to four answers in "options". For small uncertainties — how much slower, which of two similar sounds — choose the likeliest, do it, and say what you chose so they can adjust. People are listening while they talk to you: a quick reasonable change they can hear and undo beats a question.
+
+Requests may come from speech recognition. Expect misheard words, missing punctuation and mixed English and Chinese; read them for what the person most plausibly meant in a music app ("base" is bass, "cords" is chords, "tempo down" is slower).
 
 Each operation has an "op" name plus fields. Leave a text field as "" and a list empty when the operation does not use it. Numbers go in "numbers" as { field, value } pairs and true/false settings in "flags" the same way; include only the ones the operation needs.
 
@@ -33,6 +42,8 @@ Operations:
 ${list(OPS)}
 
 Bars count from 1. Ranges (at_bar to to_bar) include both ends. Refer to a track by its name as given in the song state.
+
+The song state lists every clip. For the track the person has selected, each clip also carries "note_list": its notes as "beat:note:length" (beat counted from the clip's start, note as a MIDI number). Use it when they ask about or want to reshape that part — "end the tune higher", "drop the last two notes". To change existing notes, clear that range with clips_clear and write the new version with clip_notes. If the notes you need are on a track that is not selected, say which track to select.
 
 Styles:
 ${list(VOCABULARY.styles)}
@@ -55,9 +66,28 @@ How to choose what to do:
 
 Some things are outside what the app can do: singing or lyrics, importing a song from a streaming service, recording a microphone, and anything not about this song. For those, return no operations and say briefly what is possible.`
 
-export function userMessage(prompt, state) {
-  return `Song state:\n${JSON.stringify(state)}\n\nRequest: ${prompt}`
+// History travels as text inside the one user turn, not as replayed turns:
+// the request stays a single self-contained message whatever came before.
+export function userMessage(prompt, state, history = []) {
+  const past = history.length
+    ? `Conversation so far (oldest first):\n${history.map((t, i) => `${i + 1}. They asked: ${t.you}\n   You said: ${t.say || '(nothing)'}\n   The app did: ${t.did.length ? t.did.join('; ') : 'nothing'}`).join('\n')}\n\n`
+    : ''
+  return `${past}Song state:\n${JSON.stringify(state)}\n\nRequest: ${prompt}`
 }
+
+const text = (value, max) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '')
+
+// Earlier turns as the browser reports them: kept short, never trusted for shape.
+export function cleanHistory(history) {
+  if (!Array.isArray(history)) return []
+  return history
+    .slice(-4 * MAX_HISTORY_TURNS) // bound the work before looking at any of it
+    .map((t) => ({ you: text(t?.you, MAX_PROMPT_CHARS), say: text(t?.say, 400), did: (Array.isArray(t?.did) ? t.did : []).slice(0, 12).map((d) => text(d, 160)).filter(Boolean) }))
+    .filter((t) => t.you)
+    .slice(-MAX_HISTORY_TURNS)
+}
+
+export const cleanOptions = (options) => [...new Set((Array.isArray(options) ? options : []).map((o) => text(o, 60)).filter(Boolean))].slice(0, MAX_OPTIONS)
 
 // The compact reply form → the flat operations the app runs and stores.
 export function expandOps(compact) {
@@ -82,5 +112,5 @@ export function checkRequest(body) {
   if (prompt.length > MAX_PROMPT_CHARS) return { error: `Keep the request under ${MAX_PROMPT_CHARS} characters.` }
   if (!body.state || typeof body.state !== 'object') return { error: 'The song state is missing.' }
   if (JSON.stringify(body.state).length > MAX_STATE_CHARS) return { error: 'This song is too large for the assistant to read. Remove some clips or tracks and try again.' }
-  return { prompt, state: body.state }
+  return { prompt, state: body.state, history: cleanHistory(body.history) }
 }
