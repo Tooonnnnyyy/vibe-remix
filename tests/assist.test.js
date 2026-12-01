@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createHandler } from '../api/assist.js'
-import { SYSTEM_PROMPT, checkRequest, expandOps, userMessage } from '../src/assist/protocol.js'
+import { SYSTEM_PROMPT, checkRequest, cleanHistory, cleanOptions, expandOps, userMessage } from '../src/assist/protocol.js'
 import { askAssistant } from '../src/assist/client.js'
 import { OPS } from '../src/studio/ops.js'
 
@@ -29,6 +29,46 @@ describe('the prompt', () => {
   })
 })
 
+describe('conversation memory', () => {
+  const turns = [
+    { you: 'make it slower', say: 'Slower now.', did: ['song: 84 bpm'] },
+    { you: 'more', say: 'Slower again.', did: ['song: 70 bpm'] }
+  ]
+
+  it('travels as text inside the one user turn, oldest first, before the song state', () => {
+    const message = userMessage('not that much', state, turns)
+    expect(message).toMatch(/^Conversation so far/)
+    expect(message.indexOf('make it slower')).toBeLessThan(message.indexOf('Slower again.'))
+    expect(message.indexOf('The app did: song: 70 bpm')).toBeLessThan(message.indexOf('Song state:'))
+    expect(message).toMatch(/Request: not that much$/)
+    expect(userMessage('x', state, [])).toBe(userMessage('x', state))
+  })
+
+  it('keeps only recent, well-formed turns and trims long text', () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ you: `ask ${i}`, say: 's'.repeat(900), did: ['a', 5, 'b'.repeat(400)] }))
+    const clean = cleanHistory([...many, { say: 'no question' }, null, 'text'])
+    expect(clean).toHaveLength(8) // the eight most recent well-formed turns
+    expect(clean[0].you).toBe('ask 4')
+    expect(clean[0].say).toHaveLength(400)
+    expect(clean[0].did).toEqual(['a', 'b'.repeat(160)])
+    expect(cleanHistory('nope')).toEqual([])
+  })
+
+  it('is sent to the model with the request', async () => {
+    const client = fakeClient(ok({ say: 'ok', options: [], ops: [] }))
+    await createHandler({ env: { ANTHROPIC_API_KEY: 'k', ASSIST_OPEN: '1' }, client })(post({ prompt: 'more', state, history: turns }))
+    const sent = client.parse.mock.calls[0][0]
+    expect(sent.messages).toHaveLength(1) // still one self-contained turn
+    expect(sent.messages[0].content).toContain('They asked: make it slower')
+    expect(sent.system).toBe(SYSTEM_PROMPT) // the cached part never changes with the conversation
+  })
+
+  it('tidies the options the model offers', () => {
+    expect(cleanOptions(['a', ' a ', '', 3, 'b', 'c', 'd', 'e'])).toEqual(['a', 'b', 'c', 'd'])
+    expect(cleanOptions(null)).toEqual([])
+  })
+})
+
 describe('expandOps', () => {
   it('turns the compact reply into flat operations, dropping what is unused', () => {
     const ops = expandOps([
@@ -52,7 +92,7 @@ describe('expandOps', () => {
 
 describe('checkRequest', () => {
   it('accepts a normal request and rejects empty, oversized or stateless ones', () => {
-    expect(checkRequest({ prompt: '  slower  ', state })).toEqual({ prompt: 'slower', state })
+    expect(checkRequest({ prompt: '  slower  ', state })).toEqual({ prompt: 'slower', state, history: [] })
     expect(checkRequest({ prompt: '', state }).error).toBeTruthy()
     expect(checkRequest({ prompt: 'x'.repeat(601), state }).error).toMatch(/600/)
     expect(checkRequest({ prompt: 'hi' }).error).toBeTruthy()
@@ -93,9 +133,9 @@ describe('POST /api/assist', () => {
   })
 
   it('sends the documented request shape and returns flat operations', async () => {
-    const client = fakeClient(ok({ say: 'Faster now.', ops: [compactOp({ numbers: [{ field: 'bpm', value: 120 }] })] }))
+    const client = fakeClient(ok({ say: 'Faster now.', options: ['even faster', 'even faster', '', 'x'.repeat(90)], ops: [compactOp({ numbers: [{ field: 'bpm', value: 120 }] })] }))
     const res = await createHandler({ env: { ANTHROPIC_API_KEY: 'k', ASSIST_OPEN: '1' }, client })(post({ prompt: 'faster', state }))
-    expect(await res.json()).toEqual({ say: 'Faster now.', ops: [{ op: 'song_set', bpm: 120 }], usage: { input: 2100, output: 180, model: 'claude-opus-5-5' } })
+    expect(await res.json()).toEqual({ say: 'Faster now.', ops: [{ op: 'song_set', bpm: 120 }], options: ['even faster', 'x'.repeat(60)], usage: { input: 2100, output: 180, model: 'claude-opus-5-5' } })
 
     const sent = client.parse.mock.calls[0][0]
     expect(sent.model).toBe('claude-opus-5-5')
@@ -130,6 +170,18 @@ describe('askAssistant (browser side)', () => {
   it('returns the operations on success', async () => {
     const result = await askAssistant('faster', state, { fetchFn: reply(200, { say: 'ok', ops: [{ op: 'song_set', bpm: 120 }] }), endpoint: '/api/assist' })
     expect(result.ops).toHaveLength(1)
+  })
+
+  it('sends the conversation along and can be cancelled', async () => {
+    let sent
+    const fetchFn = async (_url, init) => {
+      sent = JSON.parse(init.body)
+      return { ok: true, status: 200, json: async () => ({ say: 'ok', ops: [], options: [] }) }
+    }
+    await askAssistant('more', state, { fetchFn, endpoint: '/api/assist', history: [{ you: 'slower', say: 'ok', did: [] }] })
+    expect(sent.history).toEqual([{ you: 'slower', say: 'ok', did: [] }])
+    const aborted = async () => { throw Object.assign(new Error('stop'), { name: 'AbortError' }) }
+    expect((await askAssistant('x', state, { fetchFn: aborted, endpoint: '/api/assist' })).error).toBe('cancelled')
   })
 
   it('turns every kind of failure into a message, never an exception', async () => {

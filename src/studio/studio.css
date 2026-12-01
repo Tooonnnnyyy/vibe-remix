@@ -1246,6 +1246,11 @@ body[data-mode='studio'] {
 
 /* ---- console: presets, assistant, script ----------------------------------- */
 
+/* The console holds a conversation, so it gets more room than the editors. */
+.dock:has(#st-console:not([hidden])) {
+  height: clamp(250px, 40dvh, 480px);
+}
+
 .con {
   flex: 1;
   min-height: 0;
@@ -1376,11 +1381,93 @@ body[data-mode='studio'] {
   color: var(--muted);
 }
 
-.con__ideas {
+.con__next {
   display: flex;
   gap: 4px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.con__idea--option {
+  color: var(--fg);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.con__idea--undo {
+  color: var(--accent-2);
+  border-color: color-mix(in srgb, var(--accent-2) 55%, var(--border));
+}
+
+.con__clear {
+  float: right;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.68rem;
+  text-transform: none;
+  letter-spacing: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.con__clear:hover {
+  color: var(--fg);
+}
+
+.con__mic.is-on,
+.con__call.is-on {
+  color: #fff;
+  background: var(--rec);
+  border-color: var(--rec);
+}
+
+.con__voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.con__voice-opts {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.con__voice-opts label[for='con-lang'] {
+  margin-left: 10px;
+}
+
+.con__voice-opts select {
+  font-size: 0.68rem;
+  padding: 1px 4px;
+}
+
+.con__state {
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+.con__busy {
+  width: 70px;
+  height: 6px;
+  accent-color: var(--accent);
+}
+
+.con__voice-note {
+  flex-basis: 100%;
+  line-height: 1.35;
+}
+
+.con__mic[hidden],
+.con__call[hidden],
+.con__send[hidden],
+.con__cancel[hidden] {
+  display: none;
 }
 
 .con__idea {

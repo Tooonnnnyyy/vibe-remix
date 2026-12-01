@@ -152,6 +152,26 @@ describe('operations', () => {
   })
 })
 
+describe('note-level context for the assistant', () => {
+  it('lists the notes of the selected track only, as beat:note:length', () => {
+    const { project } = song([{ op: 'song_new' }, { op: 'track_add', name: 'Lead' }, { op: 'track_add', name: 'Other' }, { op: 'clip_notes', track: 'Lead', bars: 1, notes: [{ beat: 2, length: 0.5, note: 64 }, { beat: 0, length: 1, note: 60 }] }, { op: 'clip_notes', track: 'Other', bars: 1, notes: [{ beat: 0, length: 1, note: 48 }] }])
+    const lead = findTrackByName(project, 'Lead')
+    const state = describeProject(project, { selectedTrackId: lead.id })
+    expect(state.tracks[0].clips[0].note_list).toEqual(['0:60:1', '2:64:0.5'])
+    expect(state.tracks[1].clips[0].note_list).toBeUndefined()
+    expect(describeProject(project).tracks[0].clips[0].note_list).toBeUndefined()
+  })
+
+  it('caps how many notes are sent and says when a clip was cut short', () => {
+    const notes = Array.from({ length: 150 }, (_, i) => ({ beat: i * 0.1, length: 0.1, note: 60 + (i % 12) }))
+    const { project } = song([{ op: 'song_new' }, { op: 'track_add', name: 'Lead' }, { op: 'clip_notes', track: 'Lead', at_bar: 1, bars: 4, notes }, { op: 'clip_notes', track: 'Lead', at_bar: 5, bars: 4, notes }, { op: 'clip_notes', track: 'Lead', at_bar: 9, bars: 4, notes }])
+    const clips = describeProject(project, { selectedTrackId: project.tracks[0].id }).tracks[0].clips
+    expect(clips.map((c) => c.note_list?.length ?? 0)).toEqual([128, 128, 0])
+    expect(clips[0].note_list_cut).toBe(true)
+    expect(clips[0].notes).toBe(150) // the true count is still reported
+  })
+})
+
 describe('code from outside', () => {
   it('accepts plain patterns', () => {
     for (const code of ['s("bd [~ bd] sd, hh*8")', 'note("<c2 eb2>*2").struct("x ~ x x")', "note('c4 e4').add(-12).fast(2)", 'stack(note("c3"), s("hh*4"))']) expect(isPlainPattern(code), code).toBe(true)

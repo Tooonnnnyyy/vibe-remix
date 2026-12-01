@@ -28,6 +28,7 @@ export function createStore(project) {
       countIn: true
     },
     undoStack: [],
+    rev: 0, // goes up with every committed edit, undo, redo and load
     redoStack: [],
 
     subscribe(fn) {
@@ -48,6 +49,7 @@ export function createStore(project) {
     end(kind = 'project') {
       if (pending !== null && pending !== JSON.stringify(store.project)) {
         store.undoStack.push(pending)
+        store.rev++
         if (store.undoStack.length > HISTORY_LIMIT) store.undoStack.shift()
         store.redoStack.length = 0
       }
@@ -68,12 +70,14 @@ export function createStore(project) {
     undo() {
       if (!store.undoStack.length) return false
       store.redoStack.push(JSON.stringify(store.project))
+      store.rev++
       restore(JSON.parse(store.undoStack.pop()))
       return true
     },
     redo() {
       if (!store.redoStack.length) return false
       store.undoStack.push(JSON.stringify(store.project))
+      store.rev++
       restore(JSON.parse(store.redoStack.pop()))
       return true
     },
@@ -81,6 +85,7 @@ export function createStore(project) {
     // Swap in a different project (new / open / demo). Clears history.
     load(next) {
       store.undoStack.length = 0
+      store.rev++
       store.redoStack.length = 0
       restore(next)
     }

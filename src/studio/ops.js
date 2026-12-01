@@ -358,8 +358,20 @@ export function tidyOps(ops) {
  * The song as the assistant sees it: small enough to send with every request,
  * detailed enough to act on "the chorus", "the drums", "bar 9".
  */
+const NOTES_PER_CLIP = 128
+const NOTES_IN_ALL = 256
+
 export function describeProject(project, { selectedTrackId, playheadBeat = 0 } = {}) {
   const bar = project.beatsPerBar
+  // Notes are sent for the selected track only, and only so many: enough to
+  // reshape a part, small enough to send with every request.
+  let budget = NOTES_IN_ALL
+  const noteList = (clip) => {
+    if (clip.trackId !== selectedTrackId || clip.kind !== 'notes' || !clip.notes.length || budget <= 0) return {}
+    const notes = [...clip.notes].sort((a, b) => a.t - b.t || a.n - b.n).slice(0, Math.min(NOTES_PER_CLIP, budget))
+    budget -= notes.length
+    return { note_list: notes.map((n) => `${+n.t.toFixed(3)}:${n.n}:${+n.d.toFixed(3)}`), ...(notes.length < clip.notes.length && { note_list_cut: true }) }
+  }
   const end = project.clips.reduce((max, c) => Math.max(max, clipEnd(c)), 0)
   return {
     name: project.name,
@@ -381,7 +393,7 @@ export function describeProject(project, { selectedTrackId, playheadBeat = 0 } =
       clips: project.clips
         .filter((c) => c.trackId === t.id)
         .sort((a, b) => a.start - b.start)
-        .map((c) => ({ name: c.name, from_bar: +(c.start / bar + 1).toFixed(2), bars: +(c.length / bar).toFixed(2), kind: c.kind, notes: c.kind === 'notes' ? c.notes.length : undefined }))
+        .map((c) => ({ name: c.name, from_bar: +(c.start / bar + 1).toFixed(2), bars: +(c.length / bar).toFixed(2), kind: c.kind, notes: c.kind === 'notes' ? c.notes.length : undefined, ...noteList(c) }))
     }))
   }
 }

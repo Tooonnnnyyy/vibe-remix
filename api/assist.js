@@ -16,12 +16,13 @@ import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { FLAG_FIELDS, NUMBER_FIELDS, OP_NAMES, PARTS, SYSTEM_PROMPT, checkRequest, expandOps, userMessage } from '../src/assist/protocol.js'
+import { FLAG_FIELDS, NUMBER_FIELDS, OP_NAMES, PARTS, SYSTEM_PROMPT, checkRequest, cleanOptions, expandOps, userMessage } from '../src/assist/protocol.js'
 
 export const maxDuration = 60
 
 const Reply = z.object({
   say: z.string(),
+  options: z.array(z.string()),
   ops: z.array(
     z.object({
       op: z.enum(OP_NAMES),
@@ -81,10 +82,10 @@ export function createHandler({ env = process.env, client = null } = {}) {
         output_config: { effort: env.ASSIST_EFFORT || 'low', format: betaZodOutputFormat(Reply) },
         cache_control: { type: 'ephemeral' }, // the long system prompt is identical every time
         system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: userMessage(checked.prompt, checked.state) }]
+        messages: [{ role: 'user', content: userMessage(checked.prompt, checked.state, checked.history) }]
       })
       if (response.stop_reason === 'refusal') {
-        return json({ say: 'I can’t help with that request. Try describing the change you want in the music.', ops: [] })
+        return json({ say: 'I can’t help with that request. Try describing the change you want in the music.', ops: [], options: [] })
       }
       if (response.stop_reason === 'max_tokens' || !response.parsed_output) {
         return json({ error: 'incomplete', message: 'The answer was cut short. Try asking for a smaller change.' }, 502)
@@ -92,6 +93,7 @@ export function createHandler({ env = process.env, client = null } = {}) {
       return json({
         say: response.parsed_output.say,
         ops: expandOps(response.parsed_output.ops),
+        options: cleanOptions(response.parsed_output.options),
         usage: { input: response.usage.input_tokens, output: response.usage.output_tokens, model: response.model }
       })
     } catch (error) {
