@@ -28,7 +28,7 @@ Open the printed localhost URL. The studio opens with a short demo song: press
 pattern) and press ▶ play; `ctrl/cmd + enter` also plays.
 
 ```bash
-npm test          # unit tests (model, transport, instruments, arranger, audio analysis, song library)
+npm test          # unit tests (model, transport, instruments, arranger, operations and presets, assistant, audio analysis, song library)
 ```
 
 Every push to `main` goes live at [vibe-remix.vercel.app](https://vibe-remix.vercel.app)
@@ -145,18 +145,88 @@ hand. On a drum track, `s("bd [~ bd] sd hh*2")` maps the drum names to the kit.
 Code clips are programs: opening a project file runs them, so the app asks
 first when a file contains any. Only open project files you trust.
 
+### Presets, the assistant, and the script
+
+**✨ presets & assistant** opens the console in the bottom panel. It has three
+parts, and all three write the same thing — a list of **operations**:
+
+- **Presets** are ready-made scripts, like templates in a photo or video app.
+  Pick one and it writes the song and plays it. Then cut, move and rearrange
+  the clips on the timeline, or play along on the keyboard.
+- **The assistant** changes the song from a sentence, in English or Chinese:
+  "make it slower and warmer", "give the melody to a flute", "repeat bars 1–8",
+  "把鼓换成更轻的". It answers with operations; the app runs them as one undo
+  step and shows what each one did.
+- **The script** is the list of steps that built the song. Edit it and press
+  **▶ run** (`ctrl/cmd + enter`), **export** it as a `.vibescript.json` file to
+  share or reuse, and **import** someone else's.
+
+```json
+[
+  {"op":"song_new","name":"late-night lo-fi","bpm":76,"key_root":2,"key_scale":"minor"},
+  {"op":"arrange","style":"lofi","bars":16,"progression":"1637","seed":4201},
+  {"op":"track_fx","track":"melody","delay_mix":0.28,"delay_time":1.5,"delay_feedback":0.4,"reverb":0.45}
+]
+```
+
+A script that starts with `song_new` rebuilds the song from nothing; any other
+script is applied on top of the current song. Seeds are written into the
+script, so running it again gives the same notes. Edits made by hand on the
+timeline are saved in the project (**save**), not in the script.
+
+The operations are `song_new`, `song_set`, `arrange`, `track_add`, `track_set`,
+`track_fx`, `track_remove`, `part_regenerate`, `clip_notes`, `clip_pattern`,
+`transpose`, `section_repeat`, `section_remove`, `clips_clear` and `loop`;
+`src/studio/ops.js` describes each one's fields.
+
+**Effects.** Each track has a filter (low-pass or high-pass), drive, an echo
+timed in beats, and reverb, in the **instrument & effects** tab. The
+`track_fx` operation sets the same things.
+
+**Code from outside.** A code clip is a program. Code the assistant writes, or
+that arrives in an imported script, runs without asking only when it is a
+plain pattern — known pattern functions with text and numbers, nothing else.
+The assistant's other code is dropped; an imported script's other code asks
+first.
+
+#### Switching the assistant on
+
+The assistant calls the Claude API from a server function (`api/assist.js`), so
+the key never reaches the browser. Without a key the rest of the app works and
+the assistant says it is not switched on. Set these in the host's environment
+(on Vercel: Project → Settings → Environment Variables), then redeploy:
+
+| variable | |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | required. Each request is billed to this key. |
+| `ASSIST_ACCESS_CODE` | visitors must enter the same code (console → access code) before a request is sent to the API. The assistant stays off until this is set, so a key alone cannot be spent by strangers. |
+| `ASSIST_OPEN` | set to `1` to let anyone use the assistant without a code — every request is then paid for by the key's owner. |
+| `ASSIST_MODEL` | optional. Defaults to `claude-opus-5-5`. |
+| `ASSIST_EFFORT` | optional. `low` (default), `medium` or `high`. |
+
+A request sends the sentence and a compact description of the song (tempo, key,
+track and clip names — never audio). Requests are capped at 600 characters and
+the reply at 8,000 tokens. If a safety classifier declines a request, the API is
+allowed to retry it on its default fallback model. To try the screen locally
+without a key, run `ASSIST_FAKE=1 npm run dev`: a stand-in that knows the words
+"slower", "echo", "code" and "ghost".
+
 ### How the studio is built
 
 | file | holds |
 | --- | --- |
 | `src/studio/model.js` | the project as plain data and the pure edits on it (split, duplicate, compile to events) |
 | `src/studio/transport.js` | playback clock and lookahead scheduler |
-| `src/studio/engine.js` | Web Audio voices, mixer, reverb, limiter |
+| `src/studio/engine.js` | Web Audio voices, mixer, track effects, reverb, limiter |
 | `src/studio/dsp.js` | piano and plucked-string models, WAV encoder |
 | `src/studio/analysis.js` | tempo, beat position and key of a recording |
 | `src/studio/audio-store.js` | imported recordings: decoding and browser storage |
 | `src/studio/instruments.js` | the built-in patches |
 | `src/studio/arranger.js` | the song generator behind ✨ arrange |
+| `src/studio/ops.js` | operations: the one vocabulary shared by presets, the assistant and scripts |
+| `src/studio/presets.js` | the preset scripts, and reading and writing script files |
+| `src/studio/console.js` | the console view: presets, assistant, script |
+| `src/assist/`, `api/assist.js` | the assistant: what it is told (`protocol.js`), the browser side (`client.js`), the server function |
 | `src/studio/music.js` | notes, scales, chords |
 | `src/studio/timeline.js`, `pianoroll.js`, `keyboard.js`, `instrument-panel.js` | the four views |
 | `src/studio/studio.js` | wires views, store, engine and transport together |

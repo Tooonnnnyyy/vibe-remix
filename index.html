@@ -55,6 +55,7 @@
           <button class="btn-s" data-bar="pattern" type="button" title="add a clip whose notes come from Strudel code">+ code clip</button>
           <button class="btn-s" data-bar="audio" type="button" title="add a recording you have the right to use (MP3, WAV, M4A …) — or drop the file on the timeline. Its tempo and key are estimated.">+ audio</button>
         </div>
+        <button class="btn-s btn-s--magic" data-bar="console" type="button" title="start from a preset, ask the assistant for changes, or edit the song's script">✨ presets &amp; assistant</button>
         <button class="btn-s btn-s--magic" data-bar="arrange" type="button" title="write chords, bass, drums and a tune for me">✨ arrange</button>
         <div class="bar__group">
           <button class="btn-s" data-bar="undo" type="button" title="undo (ctrl/cmd+Z)" aria-label="undo">↶</button>
@@ -82,10 +83,12 @@
       <section class="dock" aria-label="editors">
         <div class="dock__tabs" role="tablist">
           <button class="dock__tab" role="tab" data-panel="clip" type="button">clip editor</button>
-          <button class="dock__tab" role="tab" data-panel="instrument" type="button">instrument</button>
+          <button class="dock__tab" role="tab" data-panel="instrument" type="button">instrument &amp; effects</button>
+          <button class="dock__tab" role="tab" data-panel="console" type="button">✨ presets · assistant · script</button>
         </div>
         <div class="roll" id="st-roll"></div>
         <div class="inst" id="st-inst" hidden></div>
+        <div class="con" id="st-console" hidden></div>
       </section>
 
       <section class="keys" id="st-keys" aria-label="keyboard"></section>
@@ -136,6 +139,10 @@
         <dl>
           <dt>No theory needed</dt>
           <dd><b>✨ arrange</b> writes a whole song from a style. With <b>scale lock</b> on, every key is a note that fits: <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> walk up the scale, and <kbd>1</kbd>–<kbd>7</kbd> play the key's chords.</dd>
+          <dt>Presets, assistant, script</dt>
+          <dd><b>✨ presets &amp; assistant</b> opens the console. A <b>preset</b> writes a whole song and plays it. The <b>assistant</b> changes the song from a sentence (“slower and warmer”, “给旋律加回声”). Both work by adding steps to the song's <b>script</b>, which you can read, edit, run again, export and import. While it plays, the letter keys still play the selected track — press <kbd>Esc</kbd> to leave a text box.</dd>
+          <dt>Effects</dt>
+          <dd>The <b>instrument &amp; effects</b> tab has a filter, drive, echo and reverb for each track.</dd>
           <dt>Play</dt>
           <dd>scale lock off: <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> … white keys · <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> black keys · <kbd>Z</kbd>/<kbd>X</kbd> octave · <kbd>C</kbd>/<kbd>V</kbd> velocity</dd>
           <dt>Transport</dt>

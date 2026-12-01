@@ -24,6 +24,22 @@ function makeNoiseBuffer(ctx, seconds = 2) {
   return buffer
 }
 
+// Soft clipping: the louder the input, the more it is squashed. More drive
+// pushes the signal further into the squashed region, adding overtones.
+const DRIVE_LEVEL = 0.12
+function driveCurve(amount) {
+  const k = 1 + amount * 24
+  // Scaled so a signal at a typical track level comes out as loud as it went
+  // in: more drive adds grit and squashes peaks instead of just adding volume.
+  const scale = DRIVE_LEVEL / Math.tanh(k * DRIVE_LEVEL)
+  const curve = new Float32Array(1024)
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / (curve.length - 1)) * 2 - 1
+    curve[i] = Math.tanh(k * x) * scale
+  }
+  return curve
+}
+
 // A room in two lines: noise that fades out and gets darker as it fades.
 function makeImpulse(ctx, seconds = 2.4) {
   const length = Math.floor(ctx.sampleRate * seconds)
@@ -72,35 +88,84 @@ export class AudioEngine {
 
   // ---- mixer ---------------------------------------------------------------
 
+  // A channel strip, in signal order:
+  //   input → drive (distortion) → filter → volume → pan → master
+  //                                            ├→ reverb send
+  //                                            └→ delay (echo, with feedback) → master
   channel(id = 'main') {
     let ch = this.channels.get(id)
     if (!ch) {
       const ctx = this.ctx
-      ch = { input: ctx.createGain(), volume: ctx.createGain(), pan: ctx.createStereoPanner(), send: ctx.createGain() }
+      ch = {
+        input: ctx.createGain(),
+        drive: ctx.createWaveShaper(),
+        filter: ctx.createBiquadFilter(),
+        volume: ctx.createGain(),
+        pan: ctx.createStereoPanner(),
+        send: ctx.createGain(),
+        delaySend: ctx.createGain(),
+        delay: ctx.createDelay(4),
+        feedback: ctx.createGain()
+      }
+      ch.filter.type = 'allpass' // "off": passes everything
       ch.volume.gain.value = 0.8
       ch.send.gain.value = 0.2
-      ch.input.connect(ch.volume)
+      ch.delaySend.gain.value = 0
+      ch.feedback.gain.value = 0
+      ch.input.connect(ch.drive)
+      ch.drive.connect(ch.filter)
+      ch.filter.connect(ch.volume)
       ch.volume.connect(ch.pan)
       ch.pan.connect(this.master)
       ch.volume.connect(ch.send)
       ch.send.connect(this.reverb)
+      ch.volume.connect(ch.delaySend)
+      ch.delaySend.connect(ch.delay)
+      ch.delay.connect(ch.feedback)
+      ch.feedback.connect(ch.delay)
+      ch.delay.connect(this.master)
       this.channels.set(id, ch)
     }
     return ch
   }
 
-  setChannel(id, { volume = 0.8, pan = 0, reverb = 0.2, mute = false } = {}) {
+  /**
+   * Apply a track's mix and effects. `immediate` sets values outright (for
+   * offline rendering, where there is no "now" to glide from).
+   */
+  setChannel(id, { volume = 0.8, pan = 0, reverb = 0.2, mute = false, fx = null, bpm = 120 } = {}, immediate = false) {
     const ch = this.channel(id)
     const now = this.ctx.currentTime
-    ch.volume.gain.setTargetAtTime(mute ? 0 : volume, now, 0.015)
-    ch.pan.pan.setTargetAtTime(clamp(pan, -1, 1), now, 0.015)
-    ch.send.gain.setTargetAtTime(clamp(reverb, 0, 1), now, 0.015)
+    const set = (param, value) => (immediate ? (param.value = value) : param.setTargetAtTime(value, now, 0.015))
+    set(ch.volume.gain, mute ? 0 : volume)
+    set(ch.pan.pan, clamp(pan, -1, 1))
+    set(ch.send.gain, clamp(reverb, 0, 1))
+
+    // Drive: a soft-clipping curve. Amount 0 is a straight line (no change).
+    const drive = clamp(fx?.drive ?? 0, 0, 1)
+    if (ch.driveAmount !== drive) {
+      ch.driveAmount = drive
+      ch.drive.curve = drive > 0 ? driveCurve(drive) : null
+      ch.drive.oversample = drive > 0 ? '2x' : 'none'
+    }
+    if (fx?.filter) {
+      ch.filter.type = fx.filter.type
+      ch.filter.Q.value = 0.9
+      set(ch.filter.frequency, clamp(fx.filter.freq, 40, 18000))
+    } else {
+      ch.filter.type = 'allpass'
+    }
+    const delay = fx?.delay && fx.delay.mix > 0 ? fx.delay : null
+    set(ch.delaySend.gain, delay ? clamp(delay.mix, 0, 1) : 0)
+    set(ch.feedback.gain, delay ? clamp(delay.feedback, 0, 0.85) : 0)
+    // Echo time follows the tempo: it is given in beats.
+    if (delay) set(ch.delay.delayTime, clamp((delay.time * 60) / bpm, 0.01, 4))
   }
 
   removeChannel(id) {
     const ch = this.channels.get(id)
     if (!ch) return
-    for (const node of Object.values(ch)) node.disconnect()
+    for (const node of Object.values(ch)) node?.disconnect?.() // (the strip also keeps a number or two)
     this.channels.delete(id)
   }
 

@@ -85,6 +85,8 @@ body[data-mode='studio'] {
 }
 
 .studio input[type='number'],
+.studio input[type='text'],
+.studio input[type='password'],
 .studio input:not([type]),
 .studio select,
 .studio textarea {
@@ -1214,4 +1216,281 @@ body[data-mode='studio'] {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
+}
+
+/* ---- track effects (instrument tab) ---------------------------------------- */
+
+.inst__fx {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 5px 22px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.inst__fx-title {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.knob--pick select {
+  min-width: 0;
+}
+
+.knob input:disabled {
+  opacity: 0.35;
+}
+
+/* ---- console: presets, assistant, script ----------------------------------- */
+
+.con {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(200px, 0.8fr) minmax(260px, 1.2fr) minmax(260px, 1.2fr);
+  gap: 0;
+}
+
+.con[hidden] {
+  display: none;
+}
+
+.con__col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-right: 1px solid var(--border);
+}
+
+.con__col:last-child {
+  border-right: 0;
+}
+
+.con__col h3 {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg);
+}
+
+.con__hint {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.con__cards {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-content: start;
+  gap: 6px;
+}
+
+.con__card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.con__card:hover,
+.con__card:focus-visible {
+  border-color: var(--accent);
+}
+
+.con__card-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.con__card-mood {
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.con__log {
+  flex: 1;
+  min-height: 44px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--sunk);
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
+.con__line {
+  margin: 0 0 3px;
+  overflow-wrap: anywhere;
+}
+
+.con__line--you {
+  margin-top: 6px;
+  color: var(--accent-2);
+}
+
+.con__line--you::before {
+  content: '› ';
+}
+
+.con__line--say {
+  color: var(--fg);
+}
+
+.con__line--ok {
+  color: var(--muted);
+}
+
+.con__line--ok::before {
+  content: '✓ ';
+  color: #7fd89a;
+}
+
+.con__line--skip,
+.con__line--error {
+  color: var(--rec);
+}
+
+.con__line--note {
+  color: var(--muted);
+}
+
+.con__ideas {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.con__idea {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.con__idea:hover {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+
+.con__form {
+  display: flex;
+  gap: 6px;
+}
+
+.con__prompt {
+  flex: 1;
+  min-width: 0;
+}
+
+.con__code {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.con__code summary {
+  cursor: pointer;
+}
+
+.con__code input {
+  display: block;
+  width: min(240px, 100%);
+  margin-top: 4px;
+}
+
+.con__editor {
+  flex: 1;
+  min-height: 60px;
+  width: 100%;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.con__script-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.con__status {
+  flex: 1;
+  min-width: 120px;
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.con__status.is-error {
+  color: var(--rec);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Room for three columns runs out on narrow windows: stack them and let the
+   dock scroll instead of squeezing each one. */
+@media (max-width: 900px) {
+  .con {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  .con__col {
+    flex: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .con__cards {
+    flex: none;
+    overflow: visible;
+  }
+
+  .con__log {
+    flex: none;
+    max-height: 140px;
+  }
+
+  .con__editor {
+    flex: none;
+    height: 140px;
+  }
 }

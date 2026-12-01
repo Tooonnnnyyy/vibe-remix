@@ -28,6 +28,7 @@ export function createProject(overrides = {}) {
     beatsPerBar: 4,
     loop: { on: false, start: 0, end: 16 },
     key: { root: 0, scale: 'major' }, // what "in key" means for scale lock, chords and the arranger
+    script: [], // the operations (preset or assistant) that built this song, in order — see ops.js
     audio: {}, // imported recordings by id: { name, duration, bpm, firstBeat, key, peaks } (the sound itself is stored by the browser)
     tracks: [],
     clips: [],
@@ -214,6 +215,16 @@ export function firstEventAt(events, beat) {
   return lo
 }
 
+// Track effects as stored: only known fields, only sane numbers.
+function cleanFx(fx) {
+  if (!fx || typeof fx !== 'object') return null
+  const out = {}
+  if (fx.filter && ['lowpass', 'highpass'].includes(fx.filter.type)) out.filter = { type: fx.filter.type, freq: num(fx.filter.freq, 1200, 40, 18000) }
+  if (Number(fx.drive) > 0) out.drive = num(fx.drive, 0, 0, 1)
+  if (fx.delay && Number(fx.delay.mix) > 0) out.delay = { mix: num(fx.delay.mix, 0.3, 0, 1), time: num(fx.delay.time, 0.75, 0.05, 4), feedback: num(fx.delay.feedback, 0.35, 0, 0.85) }
+  return Object.keys(out).length ? out : null
+}
+
 const num = (value, fallback, lo = -Infinity, hi = Infinity) =>
   Number.isFinite(Number(value)) ? clamp(Number(value), lo, hi) : fallback
 
@@ -252,6 +263,7 @@ export function normalizeProject(raw) {
       }
     }
   }
+  if (Array.isArray(raw.script)) project.script = raw.script.filter((op) => op && typeof op === 'object' && typeof op.op === 'string').slice(0, 500)
   const ids = new Set()
   for (const t of Array.isArray(raw.tracks) ? raw.tracks : []) {
     if (!t || typeof t !== 'object') continue
@@ -266,7 +278,11 @@ export function normalizeProject(raw) {
       reverb: num(t.reverb, 0.2, 0, 1),
       mute: !!t.mute,
       solo: !!t.solo,
-      color: /^#[0-9a-f]{3,8}$/i.test(t.color) ? t.color : TRACK_COLORS[project.tracks.length % TRACK_COLORS.length]
+      color: /^#[0-9a-f]{3,8}$/i.test(t.color) ? t.color : TRACK_COLORS[project.tracks.length % TRACK_COLORS.length],
+      ...(cleanFx(t.fx) && { fx: cleanFx(t.fx) }),
+      ...(t.gen && typeof t.gen === 'object' && typeof t.gen.part === 'string' && {
+        gen: { part: t.gen.part, style: String(t.gen.style), progression: String(t.gen.progression), bars: num(t.gen.bars, 16, 4, 64), seed: num(t.gen.seed, 1, 0), at: num(t.gen.at, 0, 0) }
+      })
     })
   }
   for (const c of Array.isArray(raw.clips) ? raw.clips : []) {
@@ -289,6 +305,7 @@ export function normalizeProject(raw) {
       clip.audioId = c.audioId
       clip.gain = num(c.gain, 1, 0, 2)
     }
+    if (c.gen) clip.gen = true
     for (const n of Array.isArray(c.notes) ? c.notes : []) {
       if (!n || !Number.isFinite(n.t) || !Number.isFinite(n.n)) continue
       clip.notes.push({
