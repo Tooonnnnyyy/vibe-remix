@@ -3,16 +3,160 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>vibe remix — strudel live coding</title>
+    <title>vibe remix — play, arrange and live-code music</title>
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/studio/studio.css" />
+    <link rel="stylesheet" href="/src/library/library.css" />
   </head>
   <body>
-    <main class="app">
-      <header class="app__header">
-        <h1>vibe<span class="accent">.remix</span></h1>
-        <p class="tagline">live-code the vibe with Strudel</p>
-      </header>
+    <header class="topbar">
+      <h1>vibe<span class="accent">.remix</span></h1>
+      <nav class="tabs" role="tablist" aria-label="mode">
+        <button class="tab" role="tab" data-mode="studio" type="button">studio</button>
+        <button class="tab" role="tab" data-mode="songs" type="button">songs</button>
+        <button class="tab" role="tab" data-mode="code" type="button">live code</button>
+      </nav>
+      <p class="tagline" id="tagline"></p>
+    </header>
 
+    <!-- Studio: instruments, keyboard and timeline -->
+    <main id="view-studio" class="studio" hidden>
+      <section class="bar" aria-label="transport and tools">
+        <div class="bar__group">
+          <button class="btn-s" data-bar="rewind" type="button" title="back to the start (Home)" aria-label="back to start">⏮</button>
+          <button class="btn-s btn-s--play" id="st-play" data-bar="play" type="button" title="play / pause (Space)">▶</button>
+          <button class="btn-s" data-bar="stop" type="button" title="stop and rewind" aria-label="stop">■</button>
+          <button class="btn-s btn-s--rec" id="st-rec" data-bar="rec" type="button" title="record what you play onto the selected track (R)" aria-label="record" aria-pressed="false">●</button>
+        </div>
+        <output class="bar__pos" id="st-pos" title="bar . beat . sixteenth   and   time">1.1.1</output>
+        <label class="field">bpm <input id="st-bpm" type="number" min="20" max="300" step="1" /></label>
+        <div class="bar__group">
+          <button class="btn-s" id="st-metro" data-bar="metro" type="button" aria-pressed="false" title="metronome (M)">click</button>
+          <button class="btn-s" id="st-loop" data-bar="loop" type="button" aria-pressed="false" title="loop the marked region (shift+drag in the ruler to mark it)">loop</button>
+          <button class="btn-s" id="st-quant" data-bar="quant" type="button" aria-pressed="false" title="snap recorded notes onto the grid">rec quantize</button>
+        </div>
+        <label class="field">snap
+          <select id="st-snap" title="grid for moving, trimming and drawing">
+            <option value="0">off</option>
+            <option value="4">bar</option>
+            <option value="1">1/4</option>
+            <option value="0.5">1/8</option>
+            <option value="0.25">1/16</option>
+            <option value="0.125">1/32</option>
+            <option value="0.3333333333333333">1/8 triplet</option>
+          </select>
+        </label>
+        <div class="bar__group" role="group" aria-label="clip tools">
+          <button class="btn-s" data-bar="split" type="button" title="cut the selected clip at the playhead (ctrl/cmd+K)">split</button>
+          <button class="btn-s" data-bar="duplicate" type="button" title="duplicate the selected clip (ctrl/cmd+D)">duplicate</button>
+          <button class="btn-s" data-bar="remove" type="button" title="delete the selection (Delete)">delete</button>
+          <button class="btn-s" data-bar="loop-sel" type="button" title="loop the selected clip">loop clip</button>
+          <button class="btn-s" data-bar="clip" type="button" title="add an empty clip at the playhead on the selected track (or double-click a lane)">+ clip</button>
+          <button class="btn-s" data-bar="pattern" type="button" title="add a clip whose notes come from Strudel code">+ code clip</button>
+        </div>
+        <button class="btn-s btn-s--magic" data-bar="arrange" type="button" title="write chords, bass, drums and a tune for me">✨ arrange</button>
+        <div class="bar__group">
+          <button class="btn-s" data-bar="undo" type="button" title="undo (ctrl/cmd+Z)" aria-label="undo">↶</button>
+          <button class="btn-s" data-bar="redo" type="button" title="redo (ctrl/cmd+shift+Z)" aria-label="redo">↷</button>
+          <button class="btn-s" data-bar="zoom-out" type="button" title="zoom out (ctrl/cmd+wheel)" aria-label="zoom out">−</button>
+          <button class="btn-s" data-bar="zoom-in" type="button" title="zoom in (ctrl/cmd+wheel)" aria-label="zoom in">+</button>
+        </div>
+        <span class="bar__spacer"></span>
+        <div class="bar__meter" id="st-meter" title="output level" aria-hidden="true"><i></i></div>
+        <input class="bar__name" id="st-name" aria-label="project name" spellcheck="false" />
+        <div class="bar__group" role="group" aria-label="project">
+          <button class="btn-s" data-bar="new" type="button">new</button>
+          <button class="btn-s" data-bar="demo" type="button">demo</button>
+          <button class="btn-s" data-bar="open" type="button" title="open a .vibe.json project">open</button>
+          <button class="btn-s" data-bar="save" type="button" title="save the project as a file (ctrl/cmd+S)">save</button>
+          <button class="btn-s" data-bar="wav" type="button" title="render the song to a WAV file">export wav</button>
+          <button class="btn-s" data-bar="help" type="button" aria-label="help and shortcuts">?</button>
+        </div>
+        <input id="st-file" type="file" accept=".json,application/json" hidden />
+      </section>
+
+      <section class="tl" id="st-timeline" aria-label="timeline"></section>
+
+      <section class="dock" aria-label="editors">
+        <div class="dock__tabs" role="tablist">
+          <button class="dock__tab" role="tab" data-panel="clip" type="button">clip editor</button>
+          <button class="dock__tab" role="tab" data-panel="instrument" type="button">instrument</button>
+        </div>
+        <div class="roll" id="st-roll"></div>
+        <div class="inst" id="st-inst" hidden></div>
+      </section>
+
+      <section class="keys" id="st-keys" aria-label="keyboard"></section>
+
+      <div class="toast" id="st-toast" role="status" aria-live="polite"></div>
+
+      <dialog class="help arr" id="st-arr" aria-labelledby="st-arr-title">
+        <form method="dialog" id="st-arr-form">
+          <h2 id="st-arr-title">✨ Arrange a song for me</h2>
+          <p class="arr__from" id="st-arr-from" hidden></p>
+          <p>Pick a feel. The app writes chords, bass, drums and a tune — as ordinary clips, so you can move, cut and change any of it afterwards. Generate again for a different take.</p>
+          <div class="arr__grid">
+            <label>style <select name="style"></select></label>
+            <label>mood <select name="scale"></select></label>
+            <label>key <select name="root"></select></label>
+            <label>length
+              <select name="bars">
+                <option value="8">8 bars</option>
+                <option value="16" selected>16 bars</option>
+                <option value="32">32 bars</option>
+              </select>
+            </label>
+            <label class="arr__wide">chords <select name="progression"></select></label>
+          </div>
+          <fieldset class="arr__set">
+            <legend>parts</legend>
+            <label><input type="checkbox" name="part" value="chords" checked /> chords</label>
+            <label><input type="checkbox" name="part" value="bass" checked /> bass</label>
+            <label><input type="checkbox" name="part" value="drums" checked /> drums</label>
+            <label><input type="checkbox" name="part" value="arp" checked /> arpeggio</label>
+            <label><input type="checkbox" name="part" value="melody" checked /> melody</label>
+          </fieldset>
+          <fieldset class="arr__set">
+            <legend>where</legend>
+            <label><input type="radio" name="mode" value="new" checked /> a new song (replaces the current one — undo brings it back)</label>
+            <label><input type="radio" name="mode" value="add" /> add to this song, starting at the playhead</label>
+          </fieldset>
+          <div class="arr__actions">
+            <button class="btn-s" type="submit" value="cancel" formnovalidate>cancel</button>
+            <button class="btn-s btn-s--play" type="submit" value="go">generate</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog class="help" id="st-help" aria-labelledby="st-help-title">
+        <h2 id="st-help-title">How the studio works</h2>
+        <p>Each <b>track</b> is one instrument. <b>Clips</b> are blocks of notes on a track's lane. The keyboard at the bottom plays the selected track.</p>
+        <dl>
+          <dt>No theory needed</dt>
+          <dd><b>✨ arrange</b> writes a whole song from a style. With <b>scale lock</b> on, every key is a note that fits: <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> walk up the scale, and <kbd>1</kbd>–<kbd>7</kbd> play the key's chords.</dd>
+          <dt>Play</dt>
+          <dd>scale lock off: <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> … white keys · <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> black keys · <kbd>Z</kbd>/<kbd>X</kbd> octave · <kbd>C</kbd>/<kbd>V</kbd> velocity</dd>
+          <dt>Transport</dt>
+          <dd><kbd>Space</kbd> play / pause · <kbd>R</kbd> record · <kbd>M</kbd> metronome · <kbd>Home</kbd> to start · click the ruler to move the playhead</dd>
+          <dt>Clips</dt>
+          <dd>double-click a lane: new clip · drag: move (to other tracks too) · drag an edge: trim · <kbd>Alt</kbd>+drag: copy · <kbd>Shift</kbd>+drag: ignore the grid<br />
+            <kbd>Ctrl/⌘ K</kbd> split at playhead · <kbd>Ctrl/⌘ D</kbd> duplicate · <kbd>Ctrl/⌘ C</kbd>/<kbd>V</kbd> copy / paste at playhead · <kbd>Delete</kbd></dd>
+          <dt>Notes</dt>
+          <dd>click the grid: add · drag: move · right edge: length · double-click: delete · arrow keys: nudge · <kbd>Ctrl/⌘ A</kbd> select all</dd>
+          <dt>Loop</dt>
+          <dd><kbd>Shift</kbd>+drag in the ruler marks the loop; drag its ends to adjust</dd>
+          <dt>Everything</dt>
+          <dd><kbd>Ctrl/⌘ Z</kbd> undo · <kbd>Ctrl/⌘ Shift Z</kbd> redo · <kbd>Ctrl/⌘ S</kbd> save file · <kbd>Ctrl/⌘</kbd>+wheel zoom</dd>
+        </dl>
+        <form method="dialog"><button class="btn-s" type="submit">close</button></form>
+      </dialog>
+    </main>
+
+    <!-- Songs: collect reference songs from screenshots or search -->
+    <main id="view-songs" class="lib" hidden></main>
+
+    <!-- Live code: the original Strudel editor -->
+    <main id="view-code" class="app" hidden>
       <section class="controls">
         <button id="play" class="btn btn--play" type="button">▶ play</button>
         <button id="stop" class="btn btn--stop" type="button">■ stop</button>

@@ -1,11 +1,17 @@
 # vibe.remix
 
-Live-code the vibe with [Strudel](https://strudel.cc) — a browser live-coding
-environment that brings the [TidalCycles](https://tidalcycles.org) pattern
-language to JavaScript.
+Play, arrange and live-code music in the browser. Two views share one audio
+engine:
 
-A minimal single-page app: type a Strudel pattern, hit play, and remix in real
-time.
+- **studio** — instruments simulated in code (piano, violin, cello, flute,
+  guitar, drums …), a playable keyboard, and a timeline where recorded or
+  drawn clips are moved, trimmed and split like in a video editor.
+- **songs** — a library of the songs you hear: drop in a screenshot of a
+  player or of a video's BGM tag, the app reads the title, looks the song up
+  and saves it, with a tempo you tap, so the studio can write new music at
+  that speed.
+- **live code** — a [Strudel](https://strudel.cc) editor: the
+  [TidalCycles](https://tidalcycles.org) pattern language in JavaScript.
 
 ## Run it
 
@@ -14,8 +20,14 @@ npm install
 npm run dev
 ```
 
-Open the printed localhost URL, click a preset (or write your own pattern) and
-press ▶ play. `ctrl/cmd + enter` in the editor also triggers play.
+Open the printed localhost URL. The studio opens with a short demo song: press
+`Space` to play it, or play the keyboard with `A W S E D F …`. Switch to
+**live code** for the Strudel editor: click a preset (or write your own
+pattern) and press ▶ play; `ctrl/cmd + enter` also plays.
+
+```bash
+npm test          # unit tests (model, transport scheduler, instrument DSP)
+```
 
 To make a production build:
 
@@ -24,7 +36,129 @@ npm run build
 npm run preview
 ```
 
-## How it works
+## Studio
+
+### No theory needed
+
+The studio is built for people who have never played an instrument.
+
+- **✨ arrange** writes a whole song from a style (pop, lo-fi, ballad, dance,
+  cinematic, guofeng 国风): chords, bass, drums, arpeggio and a melody, as
+  ordinary clips in 4-bar blocks you can move, cut, re-voice or redraw. Press it
+  again for a different take; undo brings the previous song back.
+- **scale lock** (on by default) makes every key a note that fits the song's
+  key: `A S D F G H J K` walk up the scale, and a press on a key outside the
+  scale slides to the nearest note inside it. Notes drawn in the piano roll
+  snap the same way, and the rows that fit are tinted.
+- **`1`–`7`** (or the pads above the keyboard) play the key's seven chords with
+  one finger.
+
+The arranger is rule-based, not a language model: a chord progression, one
+rhythm per part that reads the bar's chord, and a melody whose strong notes
+land on chord notes (see the comment at the top of `src/studio/arranger.js`).
+The same options and seed always give the same song.
+
+### The basics
+
+Each **track** is one instrument. **Clips** are blocks of notes on a track's
+lane. The keyboard at the bottom plays the selected track.
+
+| do this | how |
+| --- | --- |
+| play notes | mouse / touch on the keys, or the computer keys (scale lock off: `A S D F G H J K` white, `W E T Y U` black); `Z` / `X` octave, `C` / `V` velocity; **midi in** for a MIDI keyboard |
+| record a take | `R` — one bar of count-in, then play; `R` again to stop. The take becomes a clip on the selected track |
+| transport | `Space` play / pause, `M` metronome, `Home` to start, click the ruler to move the playhead |
+| new clip | double-click a lane, or **+ clip** |
+| move / trim | drag a clip (to other tracks too); drag an edge to trim; `Alt`+drag copies; `Shift`+drag ignores the grid |
+| split / duplicate / delete | `Ctrl/⌘ K` at the playhead, `Ctrl/⌘ D`, `Delete`; `Ctrl/⌘ C` / `V` copy and paste at the playhead |
+| edit notes | select a clip → piano roll: click adds, drag moves, right edge sets length, double-click deletes, arrows nudge |
+| loop | `Shift`+drag in the ruler, or **loop clip** |
+| undo / redo | `Ctrl/⌘ Z`, `Ctrl/⌘ Shift Z` |
+| save | autosaved in the browser; **save** / **open** a `.vibe.json` file; **export wav** renders the song |
+
+### Instruments are data
+
+An instrument is a *patch*: a plain object the engine turns into sound. The
+**instrument** tab has sliders for the common parameters and the full patch as
+editable JSON; **save as new** makes a custom instrument stored in the project.
+
+| model | how the sound is made | instruments |
+| --- | --- | --- |
+| `synth` | oscillators → filter → fixed body resonances (formants) → ADSR envelope, with optional vibrato, FM and noise | violin, cello, strings, flute, clarinet, trumpet, electric piano, organ, bells, bass, lead, pad |
+| `piano` | additive struck string: stiff-string (slightly sharp) partials, each with its own two-stage decay, plus hammer noise | piano |
+| `pluck` | Karplus–Strong: a noise burst circulating in a tuned delay line | guitar, harp |
+| `drums` | one synthesized drum per MIDI note (36 kick, 38 snare, 42 hat …) | drum kit |
+| `strudel` | recorded samples from the Strudel library, downloaded on first use | sampled piano, violin, cello, strings, flute, trumpet, guitar, choir |
+
+The models are tuned from the physics, not from recordings; for the most
+lifelike piano or violin pick the *Sampled* versions (they need a network
+connection, and are left out of WAV export, which renders offline).
+
+### Code clips
+
+**+ code clip** adds a clip whose notes come from Strudel code instead of
+being drawn — the pattern decides *what and when*, the track's instrument makes
+the sound:
+
+```js
+n("0 [2 4] 7 [4 9]").scale("<A3:minor F3:major C4:major G3:major>")
+```
+
+One pattern cycle lasts as many beats as the clip says (4 by default). Trim,
+move and split it like any clip, or **bake to notes** to edit the result by
+hand. On a drum track, `s("bd [~ bd] sd hh*2")` maps the drum names to the kit.
+
+Code clips are programs: opening a project file runs them, so the app asks
+first when a file contains any. Only open project files you trust.
+
+### How the studio is built
+
+| file | holds |
+| --- | --- |
+| `src/studio/model.js` | the project as plain data and the pure edits on it (split, duplicate, compile to events) |
+| `src/studio/transport.js` | playback clock and lookahead scheduler |
+| `src/studio/engine.js` | Web Audio voices, mixer, reverb, limiter |
+| `src/studio/dsp.js` | piano and plucked-string models, WAV encoder |
+| `src/studio/instruments.js` | the built-in patches |
+| `src/studio/arranger.js` | the song generator behind ✨ arrange |
+| `src/studio/music.js` | notes, scales, chords |
+| `src/studio/timeline.js`, `pianoroll.js`, `keyboard.js`, `instrument-panel.js` | the four views |
+| `src/studio/studio.js` | wires views, store, engine and transport together |
+| `src/strudel.js` | Strudel setup, plus the bridges the studio uses (sampled sounds, pattern → notes) |
+| `src/library/` | the songs tab: `ocr.js` (screenshot → lines), `text.js` (lines → searches, tap tempo), `search.js` (song lookup), `library.js` (the view) |
+
+## Songs
+
+Streaming services (Spotify, Apple Music, YouTube Music, 汽水音乐, 网易云 …)
+license their audio for listening only: it is streamed encrypted, apps get no
+access to the sound, and Spotify's developer policy forbids mixing or
+overlapping it with other audio outright. So there is no "paste a link and
+remix it". What the **songs** tab does instead:
+
+1. **Import a screenshot** — drop, paste (`Ctrl/⌘ V`) or choose one: a
+   "now playing" screen, a playlist, or the BGM tag on a short video. The text
+   is read in the browser ([Tesseract](https://github.com/naptha/tesseract.js)
+   compiled to WebAssembly); the picture is not uploaded. Each line that could
+   be a name becomes a button, and the most likely title is searched at once.
+   For a playlist, **look up all** searches each song in turn.
+2. **Search** — or just type a title and artist. Two public sources are asked:
+   Apple's iTunes Search API (artwork, a 30-second preview, the Apple Music
+   page) and [LRCLIB](https://lrclib.net) (names and length; wide coverage of
+   Chinese songs). Only the search text is sent.
+3. **+ add** saves the song to *My songs* (kept in the browser; **export** /
+   **import** a file to move it).
+4. On a saved song: play the preview, **tap tempo** along with it to measure
+   its speed, set the key if you know it, follow the *listen* links to the
+   services — and **✨ arrange** opens the studio's arranger at that tempo and
+   key. Only the feel is borrowed; the notes are written from scratch.
+
+Reading text off a picture is not exact. Large, sharp text is read well; small
+or stylised text can come out wrong, so every result is editable before you
+search, and a song can always be added as typed. Apple's search allows about
+20 requests a minute; past that the previews pause for a minute and the other
+source still answers.
+
+## How live code works
 
 - [`@strudel/web`](https://www.npmjs.com/package/@strudel/web) bundles the
   Strudel engine for the browser. `initStrudel()` wires up the Web Audio
@@ -51,7 +185,7 @@ climax → outro), built from layered Strudel patterns: chord voicings, lead
 melodies, arpeggios, basslines, TR-808/909 drums, and atmospheric FX.
 
 It uses the same default sound libraries as the strudel.cc REPL (piano, VCSL
-instruments, tidal-drum-machines, and GM soundfonts), which `main.js` loads in
+instruments, tidal-drum-machines, and GM soundfonts), which the app loads in
 its `prebake`. The only change from a copy-paste of the REPL version is the
 removal of two REPL-only visualizer calls (`._pianoroll()` and `._scope()`),
 which don't exist in a bare `@strudel/web` build.

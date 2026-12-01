@@ -1,0 +1,286 @@
+/* Songs view: find on the left, saved songs on the right. */
+
+.lib {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 5fr) minmax(360px, 6fr);
+  font-size: 0.8rem;
+}
+
+body[data-mode='songs'] {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.lib__col {
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lib__find {
+  border-right: 1px solid var(--border);
+}
+
+.lib h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--accent);
+}
+
+.lib h3 {
+  margin: 10px 0 4px;
+  font-size: 0.78rem;
+  color: var(--accent-2);
+}
+
+.lib__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lib__count {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.lib__drop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  border: 1.5px dashed var(--border);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  text-align: center;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.lib__drop span {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.lib__drop:hover,
+.lib__drop.is-over {
+  border-color: var(--accent-2);
+}
+
+.lib__opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.lib select,
+.lib input[type='search'],
+.lib input[type='number'] {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 4px 6px;
+}
+
+.lib__status {
+  min-height: 1.2em;
+  margin: 0;
+  color: var(--accent-2);
+  font-size: 0.74rem;
+}
+
+.lib__status.is-error {
+  color: #ff8f8f;
+}
+
+.lib__muted {
+  margin: 2px 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.lib__shots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lib__shot {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-raised);
+}
+
+.lib__shot img {
+  flex: none;
+  width: 64px;
+  max-height: 110px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 4px;
+}
+
+.lib__shotbody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lib__lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lib__line {
+  max-width: 100%;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib__line:hover {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+}
+
+.lib__search {
+  display: flex;
+  gap: 6px;
+}
+
+.lib__q {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px !important;
+  font-size: 0.85rem !important;
+}
+
+.lib__song {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lib__art {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--bg-raised);
+}
+
+.lib__art--none {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 1.1rem;
+  border: 1px solid var(--border);
+}
+
+.lib__info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lib__info b,
+.lib__info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib__info span {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.lib__acts {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+}
+
+.lib__bpm {
+  width: 62px;
+}
+
+.lib__key {
+  max-width: 104px;
+}
+
+.lib__links {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.lib__links a {
+  color: var(--accent-2);
+  text-decoration: none;
+}
+
+.lib__links a:hover {
+  text-decoration: underline;
+}
+
+.lib__empty {
+  margin: 30px auto;
+  max-width: 420px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.8;
+}
+
+.arr__from {
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent-2);
+  background: var(--bg);
+  color: var(--accent-2) !important;
+}
+
+@media (max-width: 760px) {
+  .lib {
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+
+  .lib__col {
+    overflow: visible;
+  }
+
+  .lib__find {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
