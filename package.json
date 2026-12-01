@@ -1,15 +1,17 @@
 {
   "name": "vibe-remix",
   "version": "0.1.0",
-  "description": "Vibe remixing — live-code music with Strudel (TidalCycles-style patterns in JavaScript)",
+  "description": "Vibe remixing \u2014 play code-modelled instruments, arrange them on a timeline, and live-code music with Strudel",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "vite": "^5.4.10"
+    "vite": "^5.4.10",
+    "vitest": "^2.1.9"
   },
   "dependencies": {
     "@strudel/core": "1.2.6",
