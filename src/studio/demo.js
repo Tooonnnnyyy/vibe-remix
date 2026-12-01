@@ -25,7 +25,7 @@ const repeat = (notes, times, period) =>
   Array.from({ length: times }, (_, i) => notes.map((n) => ({ ...n, t: n.t + i * period }))).flat()
 
 export function buildDemo() {
-  const project = createProject({ name: 'first light', bpm: 96 })
+  const project = createProject({ name: 'first light', bpm: 96, key: { root: 9, scale: 'minor' } })
 
   const piano = addTrack(project, { instrument: 'piano', name: 'Piano', volume: 0.85, reverb: 0.25 })
   const violin = addTrack(project, { instrument: 'violin', name: 'Violin', volume: 0.7, reverb: 0.35, pan: 0.15 })

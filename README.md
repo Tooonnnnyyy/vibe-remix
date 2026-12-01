@@ -34,12 +34,34 @@ npm run preview
 
 ## Studio
 
+### No theory needed
+
+The studio is built for people who have never played an instrument.
+
+- **✨ arrange** writes a whole song from a style (pop, lo-fi, ballad, dance,
+  cinematic, guofeng 国风): chords, bass, drums, arpeggio and a melody, as
+  ordinary clips in 4-bar blocks you can move, cut, re-voice or redraw. Press it
+  again for a different take; undo brings the previous song back.
+- **scale lock** (on by default) makes every key a note that fits the song's
+  key: `A S D F G H J K` walk up the scale, and a press on a key outside the
+  scale slides to the nearest note inside it. Notes drawn in the piano roll
+  snap the same way, and the rows that fit are tinted.
+- **`1`–`7`** (or the pads above the keyboard) play the key's seven chords with
+  one finger.
+
+The arranger is rule-based, not a language model: a chord progression, one
+rhythm per part that reads the bar's chord, and a melody whose strong notes
+land on chord notes (see the comment at the top of `src/studio/arranger.js`).
+The same options and seed always give the same song.
+
+### The basics
+
 Each **track** is one instrument. **Clips** are blocks of notes on a track's
 lane. The keyboard at the bottom plays the selected track.
 
 | do this | how |
 | --- | --- |
-| play notes | mouse / touch on the keys, or `A S D F G H J K` (white) and `W E T Y U` (black); `Z` / `X` octave, `C` / `V` velocity; **midi in** for a MIDI keyboard |
+| play notes | mouse / touch on the keys, or the computer keys (scale lock off: `A S D F G H J K` white, `W E T Y U` black); `Z` / `X` octave, `C` / `V` velocity; **midi in** for a MIDI keyboard |
 | record a take | `R` — one bar of count-in, then play; `R` again to stop. The take becomes a clip on the selected track |
 | transport | `Space` play / pause, `M` metronome, `Home` to start, click the ruler to move the playhead |
 | new clip | double-click a lane, or **+ clip** |
@@ -94,9 +116,20 @@ first when a file contains any. Only open project files you trust.
 | `src/studio/engine.js` | Web Audio voices, mixer, reverb, limiter |
 | `src/studio/dsp.js` | piano and plucked-string models, WAV encoder |
 | `src/studio/instruments.js` | the built-in patches |
+| `src/studio/arranger.js` | the song generator behind ✨ arrange |
+| `src/studio/music.js` | notes, scales, chords |
 | `src/studio/timeline.js`, `pianoroll.js`, `keyboard.js`, `instrument-panel.js` | the four views |
 | `src/studio/studio.js` | wires views, store, engine and transport together |
 | `src/strudel.js` | Strudel setup, plus the bridges the studio uses (sampled sounds, pattern → notes) |
+
+### Songs from streaming services
+
+There is no "paste a Spotify / Apple Music / YouTube Music / 汽水音乐 link and
+remix it". Their audio is licensed for listening only: the services stream it
+encrypted, give apps no access to the sound itself, and (Spotify says so
+outright in its developer policy) forbid mixing or overlapping it with other
+audio. The route that does work for remixing a recording is importing an audio
+file you have the rights to — not built yet.
 
 ## How live code works
 

@@ -52,6 +52,7 @@
           <button class="btn-s" data-bar="clip" type="button" title="add an empty clip at the playhead on the selected track (or double-click a lane)">+ clip</button>
           <button class="btn-s" data-bar="pattern" type="button" title="add a clip whose notes come from Strudel code">+ code clip</button>
         </div>
+        <button class="btn-s btn-s--magic" data-bar="arrange" type="button" title="write chords, bass, drums and a tune for me">✨ arrange</button>
         <div class="bar__group">
           <button class="btn-s" data-bar="undo" type="button" title="undo (ctrl/cmd+Z)" aria-label="undo">↶</button>
           <button class="btn-s" data-bar="redo" type="button" title="redo (ctrl/cmd+shift+Z)" aria-label="redo">↷</button>
@@ -87,12 +88,51 @@
 
       <div class="toast" id="st-toast" role="status" aria-live="polite"></div>
 
+      <dialog class="help arr" id="st-arr" aria-labelledby="st-arr-title">
+        <form method="dialog" id="st-arr-form">
+          <h2 id="st-arr-title">✨ Arrange a song for me</h2>
+          <p>Pick a feel. The app writes chords, bass, drums and a tune — as ordinary clips, so you can move, cut and change any of it afterwards. Generate again for a different take.</p>
+          <div class="arr__grid">
+            <label>style <select name="style"></select></label>
+            <label>mood <select name="scale"></select></label>
+            <label>key <select name="root"></select></label>
+            <label>length
+              <select name="bars">
+                <option value="8">8 bars</option>
+                <option value="16" selected>16 bars</option>
+                <option value="32">32 bars</option>
+              </select>
+            </label>
+            <label class="arr__wide">chords <select name="progression"></select></label>
+          </div>
+          <fieldset class="arr__set">
+            <legend>parts</legend>
+            <label><input type="checkbox" name="part" value="chords" checked /> chords</label>
+            <label><input type="checkbox" name="part" value="bass" checked /> bass</label>
+            <label><input type="checkbox" name="part" value="drums" checked /> drums</label>
+            <label><input type="checkbox" name="part" value="arp" checked /> arpeggio</label>
+            <label><input type="checkbox" name="part" value="melody" checked /> melody</label>
+          </fieldset>
+          <fieldset class="arr__set">
+            <legend>where</legend>
+            <label><input type="radio" name="mode" value="new" checked /> a new song (replaces the current one — undo brings it back)</label>
+            <label><input type="radio" name="mode" value="add" /> add to this song, starting at the playhead</label>
+          </fieldset>
+          <div class="arr__actions">
+            <button class="btn-s" type="submit" value="cancel" formnovalidate>cancel</button>
+            <button class="btn-s btn-s--play" type="submit" value="go">generate</button>
+          </div>
+        </form>
+      </dialog>
+
       <dialog class="help" id="st-help" aria-labelledby="st-help-title">
         <h2 id="st-help-title">How the studio works</h2>
         <p>Each <b>track</b> is one instrument. <b>Clips</b> are blocks of notes on a track's lane. The keyboard at the bottom plays the selected track.</p>
         <dl>
+          <dt>No theory needed</dt>
+          <dd><b>✨ arrange</b> writes a whole song from a style. With <b>scale lock</b> on, every key is a note that fits: <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> walk up the scale, and <kbd>1</kbd>–<kbd>7</kbd> play the key's chords.</dd>
           <dt>Play</dt>
-          <dd><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> white keys · <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> black keys · <kbd>Z</kbd>/<kbd>X</kbd> octave · <kbd>C</kbd>/<kbd>V</kbd> velocity</dd>
+          <dd>scale lock off: <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> … white keys · <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> black keys · <kbd>Z</kbd>/<kbd>X</kbd> octave · <kbd>C</kbd>/<kbd>V</kbd> velocity</dd>
           <dt>Transport</dt>
           <dd><kbd>Space</kbd> play / pause · <kbd>R</kbd> record · <kbd>M</kbd> metronome · <kbd>Home</kbd> to start · click the ruler to move the playhead</dd>
           <dt>Clips</dt>

@@ -23,6 +23,7 @@ export function createStore(project) {
       octave: 4,
       velocity: 0.8,
       sustain: false,
+      scaleLock: true, // keys and drawn notes snap to the project's scale
       quantizeRec: false,
       countIn: true
     },

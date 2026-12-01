@@ -87,3 +87,109 @@ export const KEY_LABELS = Object.fromEntries(
     code === 'Semicolon' ? ';' : code === 'Quote' ? "'" : code.replace('Key', '')
   ])
 )
+
+// ---------------------------------------------------------------------------
+// Keys, scales and chords — the theory the app applies so the player need not.
+// A "key" is { root: 0–11 (C = 0), scale: name }.
+// ---------------------------------------------------------------------------
+
+export const SCALES = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  pentatonic: [0, 2, 4, 7, 9],
+  minorPentatonic: [0, 3, 5, 7, 10],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  blues: [0, 3, 5, 6, 7, 10]
+}
+
+export const SCALE_LABELS = {
+  major: 'major · bright',
+  minor: 'minor · moody',
+  pentatonic: 'pentatonic · always fits',
+  minorPentatonic: 'minor pentatonic · bluesy',
+  dorian: 'dorian · jazzy',
+  blues: 'blues'
+}
+
+export const DEFAULT_KEY = { root: 0, scale: 'major' }
+
+// Chords need seven notes to stack thirds on; five- and six-note scales
+// borrow them from the full scale they are cut from.
+const PARENT = { pentatonic: 'major', minorPentatonic: 'minor', blues: 'minor' }
+export const parentScale = (scale) => PARENT[scale] ?? (SCALES[scale] ? scale : 'major')
+export const isMinorKey = (key) => SCALES[parentScale(key.scale)][2] === 3
+
+const intervalsOf = (key) => SCALES[key.scale] ?? SCALES.major
+
+export function inScale(midi, key) {
+  return intervalsOf(key).includes(mod12(midi - key.root))
+}
+
+// Nearest note of the scale; when two are equally near, the lower one.
+export function snapToScale(midi, key) {
+  for (let d = 0; d < 7; d++) {
+    if (inScale(midi - d, key)) return midi - d
+    if (inScale(midi + d, key)) return midi + d
+  }
+  return midi
+}
+
+// The n-th note of the scale counted up from the key's root above `baseC`
+// (a MIDI C). Degree 0 is the root; degrees past the top carry on upwards.
+export function degreeToMidi(key, degree, baseC = 60) {
+  const intervals = intervalsOf(key)
+  const octave = Math.floor(degree / intervals.length)
+  const step = ((degree % intervals.length) + intervals.length) % intervals.length
+  return baseC + key.root + octave * 12 + intervals[step]
+}
+
+// Every note of the scale between two MIDI numbers, low to high.
+export function scaleRange(key, lo, hi) {
+  const out = []
+  for (let m = lo; m <= hi; m++) if (inScale(m, key)) out.push(m)
+  return out
+}
+
+// A chord built on a scale degree by stacking every other scale note
+// (root, third, fifth, …). Returned as semitones above the key's root.
+export function chordTones(key, degree, size = 3) {
+  const intervals = SCALES[parentScale(key.scale)]
+  return Array.from({ length: size }, (_, i) => {
+    const d = degree + i * 2
+    return intervals[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7)
+  })
+}
+
+// Keys written with flats (F major, D minor, …) name their black notes Bb, Eb
+// and so on; the others use sharps.
+const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
+const FLAT_KEYS = { major: [5, 10, 3, 8, 1], minor: [2, 7, 0, 5, 10, 3] }
+export const KEY_NAMES = ['C', 'C# / Db', 'D', 'D# / Eb', 'E', 'F', 'F# / Gb', 'G', 'G# / Ab', 'A', 'A# / Bb', 'B']
+
+export function noteNameIn(key, midi) {
+  const flats = FLAT_KEYS[isMinorKey(key) ? 'minor' : 'major'].includes(mod12(key.root))
+  return (flats ? FLAT_NAMES : NOTE_NAMES)[mod12(midi)]
+}
+
+export function chordName(key, degree) {
+  const [root, third, fifth] = chordTones(key, degree)
+  const quality = { '4,7': '', '3,7': 'm', '3,6': '°', '4,8': '+' }[`${third - root},${fifth - root}`] ?? ''
+  return noteNameIn(key, key.root + root) + quality
+}
+
+// The chord's notes placed as close as possible to `center`, so moving from
+// one chord to the next shifts each finger as little as it can.
+export function voiceChord(key, degree, center = 60, size = 3) {
+  return chordTones(key, degree, size)
+    .map((semis) => {
+      const pc = mod12(key.root + semis)
+      let midi = Math.round((center - pc) / 12) * 12 + pc
+      if (midi - center > 6) midi -= 12
+      return midi
+    })
+    .sort((a, b) => a - b)
+}
+
+// Home-row keys in order: with scale lock on they are do-re-mi, left to right.
+export const HOME_ROW = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote']
+export const HOME_LABELS = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'"]

@@ -8,7 +8,7 @@
 // or splitting a clip only moves the window, so nothing is lost and the edit
 // can be dragged back — the same non-destructive model video editors use.
 
-import { clamp, snap } from './music.js'
+import { SCALES, clamp, snap } from './music.js'
 
 export const PROJECT_VERSION = 1
 
@@ -27,6 +27,7 @@ export function createProject(overrides = {}) {
     bpm: 110,
     beatsPerBar: 4,
     loop: { on: false, start: 0, end: 16 },
+    key: { root: 0, scale: 'major' }, // what "in key" means for scale lock, chords and the arranger
     tracks: [],
     clips: [],
     patches: {},
@@ -204,6 +205,10 @@ export function normalizeProject(raw) {
   const loop = raw.loop ?? {}
   project.loop = { on: !!loop.on, start: num(loop.start, 0, 0), end: num(loop.end, 16, 0) }
   if (project.loop.end <= project.loop.start) project.loop.end = project.loop.start + project.beatsPerBar
+  project.key = {
+    root: ((Math.round(num(raw.key?.root, 0)) % 12) + 12) % 12,
+    scale: SCALES[raw.key?.scale] ? raw.key.scale : 'major'
+  }
   if (raw.patches && typeof raw.patches === 'object') {
     for (const [id, patch] of Object.entries(raw.patches)) {
       if (patch && typeof patch === 'object' && typeof patch.model === 'string') project.patches[id] = patch

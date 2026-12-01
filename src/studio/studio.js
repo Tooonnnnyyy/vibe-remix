@@ -29,7 +29,8 @@ import {
   splitClip,
   uid
 } from './model.js'
-import { clamp, formatPosition, formatSeconds, snapCeil, snapFloor } from './music.js'
+import { KEY_NAMES, SCALE_LABELS, chordName, clamp, formatPosition, formatSeconds, snapCeil, snapFloor } from './music.js'
+import { STYLES, arrange, progressionsFor } from './arranger.js'
 import { encodeWav } from './dsp.js'
 import { esc, isTyping } from './dom.js'
 
@@ -240,6 +241,10 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     setSustain,
     toast,
     ownPatch,
+    setKey(change) {
+      releaseAll()
+      store.change((p) => (p.key = { ...p.key, ...change }))
+    },
 
     preview(midi, velocity = 0.8) {
       if (ctx.state === 'suspended') ctx.resume()
@@ -338,6 +343,82 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
       store.change((p) => (p.patches[id] = patch))
     }
   }
+
+  // ---- arranger ------------------------------------------------------------
+
+  const arr = { dialog: $(root, '#st-arr'), form: $(root, '#st-arr-form') }
+  const field = (name) => arr.form.elements[name]
+  const FRIENDLY_ROOTS = [0, 7, 2, 9, 5, 4] // C G D A F E: easy keys when "any" is chosen
+
+  field('style').innerHTML = Object.entries(STYLES).map(([id, def]) => `<option value="${id}">${esc(def.name)}</option>`).join('')
+  field('scale').innerHTML = `<option value="auto">auto — what suits the style</option>` + Object.entries(SCALE_LABELS).map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('')
+  field('root').innerHTML = `<option value="any">any</option>` + KEY_NAMES.map((name, i) => `<option value="${i}">${name}</option>`).join('')
+
+  const arrangeScale = () => (field('scale').value === 'auto' ? STYLES[field('style').value].scale : field('scale').value)
+
+  // The chord choices depend on the mood (major or minor family); show them
+  // both as numbers and as the actual chords in the chosen key.
+  function fillProgressions() {
+    const select = field('progression')
+    const previous = select.value
+    const root = field('root').value === 'any' ? 0 : Number(field('root').value)
+    const key = { root, scale: arrangeScale() }
+    select.innerHTML =
+      `<option value="">surprise me</option>` +
+      progressionsFor(key)
+        .map((p) => `<option value="${p.id}">${esc(p.label)} → ${p.degrees.map((d) => chordName(key, d)).join(' ')}</option>`)
+        .join('')
+    if ([...select.options].some((o) => o.value === previous)) select.value = previous
+  }
+  arr.form.addEventListener('change', (e) => {
+    if (['style', 'scale', 'root'].includes(e.target.name)) fillProgressions()
+  })
+
+  function openArranger() {
+    // Offer to stay in the song's key when adding to it.
+    if (store.project.clips.length) field('root').value = String(store.project.key.root)
+    fillProgressions()
+    arr.dialog.returnValue = 'cancel'
+    arr.dialog.showModal()
+  }
+
+  arr.dialog.addEventListener('close', () => {
+    if (arr.dialog.returnValue !== 'go') return
+    const parts = [...arr.form.querySelectorAll('[name="part"]:checked')].map((el) => el.value)
+    if (!parts.length) return toast('Tick at least one part to generate.')
+    const style = field('style').value
+    const root = field('root').value === 'any' ? FRIENDLY_ROOTS[Math.floor(Math.random() * FRIENDLY_ROOTS.length)] : Number(field('root').value)
+    const song = arrange({
+      style,
+      key: { root, scale: arrangeScale() },
+      bars: Number(field('bars').value),
+      progression: field('progression').value || undefined,
+      parts,
+      seed: Math.floor(Math.random() * 2 ** 31)
+    })
+    const fresh = field('mode').value === 'new'
+    const bar = store.project.beatsPerBar
+    const offset = fresh ? 0 : snapFloor(Math.max(0, transport.currentBeat()), bar)
+    transport.stop({ rewindTo: offset })
+    const made = store.change((p) => {
+      if (fresh) {
+        p.tracks = []
+        p.clips = []
+        p.bpm = song.bpm
+        p.loop = { on: false, start: 0, end: bar * 4 }
+        p.name = `${STYLES[style].name.split(' ')[0].toLowerCase()} in ${chordName(song.key, 0)}`
+      }
+      p.key = song.key
+      return song.tracks.map((t) => {
+        const track = addTrack(p, { instrument: t.instrument, name: t.name, volume: t.volume, pan: t.pan, reverb: t.reverb })
+        for (const c of t.clips) addClip(p, { trackId: track.id, start: c.start + offset, length: c.length, name: c.name, notes: c.notes })
+        return track
+      })
+    })
+    select({ trackId: (made.find((t) => t.name === 'Melody') ?? made[0]).id, clipId: null })
+    const chordsText = song.progression.degrees.map((d) => chordName(song.key, d)).join(' – ')
+    toast(`${STYLES[style].name} in ${chordName(song.key, 0)} · ${chordsText}. Press Space to hear it; ✨ again for another take.`)
+  })
 
   // ---- clip commands -------------------------------------------------------
 
@@ -466,6 +547,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   function syncMixer() {
     const audible = audibleTrackIds(store.project)
     for (const track of store.project.tracks) engine.setChannel(track.id, { ...track, mute: !audible.has(track.id) })
+    for (const id of [...engine.channels.keys()]) if (!findTrack(store.project, id)) engine.removeChannel(id)
   }
 
   // Get sounds ready before they are needed: render the modelled notes the
@@ -559,6 +641,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     save: saveFile,
     open: () => el.file.click(),
     wav: exportWav,
+    arrange: openArranger,
     help: () => el.help.showModal()
   }
 
@@ -675,7 +758,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   // ---- shortcuts -----------------------------------------------------------
 
   window.addEventListener('keydown', (e) => {
-    if (!isActive() || isTyping(e.target) || el.help.open) return
+    if (!isActive() || isTyping(e.target) || el.help.open || arr.dialog.open) return
     const mod = e.ctrlKey || e.metaKey
     const key = e.key.toLowerCase()
     let handled = true
@@ -708,7 +791,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   // Space is play / pause everywhere in the studio, so it must not also press
   // whichever button was clicked last (buttons still respond to Enter).
   window.addEventListener('keyup', (e) => {
-    if (isActive() && e.code === 'Space' && e.target instanceof HTMLButtonElement && !el.help.open) e.preventDefault()
+    if (isActive() && e.code === 'Space' && e.target instanceof HTMLButtonElement && !el.help.open && !arr.dialog.open) e.preventDefault()
   })
 
   // A menu that keeps focus after a choice would swallow the letter keys as

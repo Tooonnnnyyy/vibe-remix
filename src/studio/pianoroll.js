@@ -2,7 +2,7 @@
 // along the top); a pattern clip opens as a code box whose Strudel pattern
 // generates the notes.
 
-import { clamp, isBlackKey, midiToName, snap, snapCeil, snapFloor } from './music.js'
+import { clamp, inScale, isBlackKey, midiToName, snap, snapCeil, snapFloor, snapToScale } from './music.js'
 import { addNote, findClip, findTrack } from './model.js'
 import { DRUM_NAMES, resolvePatch } from './instruments.js'
 import { drag, esc, throttleFrame } from './dom.js'
@@ -26,8 +26,9 @@ export function createPianoRoll(root, { store, actions }) {
 
   function build(c) {
     if (!c) {
-      root.innerHTML = `<p class="roll__empty">Select a clip to edit its notes — or double-click an empty part of a lane to make one.<br>
-        Play the keyboard below with your mouse or the <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> … keys; press <kbd>R</kbd> to record a take onto the selected track.</p>`
+      root.innerHTML = `<p class="roll__empty">Never played an instrument? Press <b>✨ arrange</b> and the app writes a song you can then reshape.<br>
+        Or play: with <b>scale lock</b> on, <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the scale — every key fits — and <kbd>1</kbd>–<kbd>7</kbd> are chords. <kbd>R</kbd> records what you play.<br>
+        Select a clip to edit its notes, or double-click an empty part of a lane to make one.</p>`
       els = {}
       return
     }
@@ -87,6 +88,7 @@ export function createPianoRoll(root, { store, actions }) {
       </div>`
     els = {
       name: root.querySelector('.roll__name'),
+      stripes: root.querySelector('.roll__stripes'),
       vel: root.querySelector('.roll__vel'),
       scroll: root.querySelector('.roll__scroll'),
       keys: root.querySelector('.roll__keys'),
@@ -131,6 +133,14 @@ export function createPianoRoll(root, { store, actions }) {
       const midi = Number(el.dataset.midi)
       el.textContent = isDrums ? (DRUM_NAMES[midi] ?? '') : midi % 12 === 0 ? midiToName(midi) : ''
     }
+
+    // Tint the rows that belong to the song's key, so the "safe" notes show.
+    const songKey = store.project.key
+    ;[...els.stripes.children].forEach((el, i) => {
+      const midi = HIGH - i
+      el.classList.toggle('is-scale', !isDrums && inScale(midi, songKey))
+      el.classList.toggle('is-root', !isDrums && (((midi - songKey.root) % 12) + 12) % 12 === 0)
+    })
 
     const bar = store.project.beatsPerBar
     const contentEnd = c.notes.reduce((max, n) => Math.max(max, n.t + n.d), c.offset + c.length)
@@ -196,6 +206,13 @@ export function createPianoRoll(root, { store, actions }) {
     }
   }
 
+  // With scale lock on, drawn and dragged notes stay in the key (drums have no key).
+  function fit(midi, c) {
+    const track = findTrack(store.project, c.trackId)
+    const isDrums = track && resolvePatch(store.project, track.instrument).model === 'drums'
+    return store.view.scaleLock && !isDrums ? clamp(snapToScale(midi, store.project.key), LOW, HIGH) : midi
+  }
+
   // Grow the clip when a note is placed past its right edge.
   function fitClip(c) {
     const end = c.notes.reduce((max, n) => Math.max(max, n.t + n.d), 0)
@@ -230,7 +247,7 @@ export function createPianoRoll(root, { store, actions }) {
         // Empty cell: add a note there, then keep dragging to set its length.
         store.begin()
         const step = grid() || 0.25
-        anchor = addNote(c, { t: snapFloor(start.beat, step), d: lastLength, n: start.midi, v: store.view.velocity })
+        anchor = addNote(c, { t: snapFloor(start.beat, step), d: lastLength, n: fit(start.midi, c), v: store.view.velocity })
         sel.clear()
         sel.add(anchor.id)
         mode = 'resize'
@@ -251,7 +268,7 @@ export function createPianoRoll(root, { store, actions }) {
             const dn = now.midi - start.midi
             for (const o of originals) {
               o.note.t = Math.max(0, o.t + dt)
-              o.note.n = clamp(o.n + dn, LOW, HIGH)
+              o.note.n = fit(clamp(o.n + dn, LOW, HIGH), c)
             }
             if (anchor.n !== lastPitch) {
               lastPitch = anchor.n
