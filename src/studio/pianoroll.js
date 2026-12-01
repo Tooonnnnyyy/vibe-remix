@@ -2,7 +2,7 @@
 // along the top); a pattern clip opens as a code box whose Strudel pattern
 // generates the notes.
 
-import { clamp, inScale, isBlackKey, midiToName, snap, snapCeil, snapFloor, snapToScale } from './music.js'
+import { NOTE_NAMES, clamp, inScale, isBlackKey, midiToName, snap, snapCeil, snapFloor, snapToScale } from './music.js'
 import { addNote, findClip, findTrack } from './model.js'
 import { DRUM_NAMES, resolvePatch } from './instruments.js'
 import { drag, esc, throttleFrame } from './dom.js'
@@ -30,6 +30,25 @@ export function createPianoRoll(root, { store, actions }) {
         Or play: with <b>scale lock</b> on, <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> are the scale — every key fits — and <kbd>1</kbd>–<kbd>7</kbd> are chords. <kbd>R</kbd> records what you play.<br>
         Select a clip to edit its notes, or double-click an empty part of a lane to make one.</p>`
       els = {}
+      return
+    }
+    if (c.kind === 'audio') {
+      root.innerHTML = `
+        <div class="roll__bar">
+          <input class="roll__name" aria-label="clip name" spellcheck="false">
+          <label class="field">level <input class="roll__gain" type="range" min="0" max="1.5" step="0.01"></label>
+          <button class="btn-s" data-act="audio-tempo" title="make the song's tempo match this recording and line its beats up with the grid">use its tempo</button>
+          <button class="btn-s" data-act="audio-key" title="make the song's key match this recording, so scale lock and chords fit it">use its key</button>
+          <button class="btn-s btn-s--magic" data-act="audio-arrange" title="write parts that play along with this recording">✨ arrange over it</button>
+        </div>
+        <div class="roll__audio">
+          <p class="roll__heard"></p>
+          <p class="roll__hint">A recording plays at its own speed: it is never stretched. To play along in time, set the song to its tempo
+            (<b>use its tempo</b>); if the beat sounds early or late, hold <kbd>Shift</kbd> and drag the clip a little.<br>
+            Move, trim (drag an edge), split (<kbd>Ctrl/⌘ K</kbd>) and duplicate it like any other clip — the cuts can always be dragged back.<br>
+            Tempo and key are estimates. A very fast track may be read at half speed; a key may be read as its relative (C major for A minor), which uses the same notes.</p>
+        </div>`
+      els = { name: root.querySelector('.roll__name'), gain: root.querySelector('.roll__gain'), heard: root.querySelector('.roll__heard') }
       return
     }
     if (c.kind === 'pattern') {
@@ -115,6 +134,22 @@ export function createPianoRoll(root, { store, actions }) {
     }
     if (!c) return
     if (document.activeElement !== els.name) els.name.value = c.name
+
+    if (c.kind === 'audio') {
+      const info = actions.audioInfo(c)
+      if (document.activeElement !== els.gain) els.gain.value = c.gain ?? 1
+      if (!info) return
+      const { asset, ready } = info
+      const key = asset.key ? `${NOTE_NAMES[asset.key.root]} ${asset.key.scale}` : 'not found'
+      const length = `${Math.floor(asset.duration / 60)}:${String(Math.round(asset.duration % 60)).padStart(2, '0')}`
+      els.heard.innerHTML = ready
+        ? `Heard in <b>${esc(asset.name)}</b> (${length}): tempo <b>${asset.bpm ? `${asset.bpm} bpm` : 'no steady beat found'}</b> · key <b>${esc(key)}</b>. The song is at ${store.project.bpm} bpm.`
+        : `<span class="is-error">The sound of “${esc(asset.name)}” is not stored on this device.</span> Import the same file again (<b>+ audio</b>) and it reconnects to this clip.`
+      for (const [act, ok] of [['audio-tempo', asset.bpm && Math.round(asset.bpm) !== store.project.bpm], ['audio-key', !!asset.key]]) {
+        root.querySelector(`[data-act="${act}"]`).disabled = !ok
+      }
+      return
+    }
 
     if (c.kind === 'pattern') {
       if (document.activeElement !== els.code && els.code.dataset.applied !== c.code) els.code.value = c.code
@@ -323,7 +358,10 @@ export function createPianoRoll(root, { store, actions }) {
     const act = e.target.dataset.act
     const c = clip()
     if (!act || !c) return
-    if (act === 'apply') actions.setPatternCode(c.id, els.code.value, Number(els.cycle.value))
+    if (act === 'audio-tempo') actions.useAudioTempo(c.id)
+    else if (act === 'audio-key') actions.useAudioKey(c.id)
+    else if (act === 'audio-arrange') actions.arrangeOver(c.id)
+    else if (act === 'apply') actions.setPatternCode(c.id, els.code.value, Number(els.cycle.value))
     else if (act === 'bake') actions.bakePattern(c.id)
     else if (act === 'quantize') actions.quantize()
     else if (act.startsWith('t')) actions.transpose(Number(act.slice(1)))
@@ -335,6 +373,7 @@ export function createPianoRoll(root, { store, actions }) {
 
   root.addEventListener('input', (e) => {
     const c = clip()
+    if (c && e.target.classList.contains('roll__gain')) return actions.setClipGain(c.id, Number(e.target.value), false)
     if (!c || !e.target.classList.contains('roll__vel')) return
     const value = Number(e.target.value)
     store.view.velocity = value
@@ -348,7 +387,8 @@ export function createPianoRoll(root, { store, actions }) {
   root.addEventListener('change', (e) => {
     const c = clip()
     if (!c) return
-    if (e.target.classList.contains('roll__vel')) store.end()
+    if (e.target.classList.contains('roll__gain')) actions.setClipGain(c.id, Number(e.target.value), true)
+    else if (e.target.classList.contains('roll__vel')) store.end()
     else if (e.target.classList.contains('roll__name')) store.change(() => (c.name = e.target.value.trim() || 'clip'))
     else if (e.target.classList.contains('roll__cycle')) actions.setPatternCode(c.id, els.code.value, Number(e.target.value))
   })

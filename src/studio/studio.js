@@ -11,10 +11,13 @@ import { createKeyboard } from './keyboard.js'
 import { createInstrumentPanel } from './instrument-panel.js'
 import { buildDemo } from './demo.js'
 import { BUILTIN_PATCHES, resolvePatch } from './instruments.js'
+import { createAudioStore } from './audio-store.js'
 import {
   addClip,
   addTrack,
   audibleTrackIds,
+  audioBeats,
+  setBpm,
   clipEnd,
   compile,
   createProject,
@@ -42,6 +45,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   const engine = new AudioEngine(ctx, { strudel: strudelBridge })
   const store = createStore(loadSaved() ?? buildDemo())
   const isActive = () => !root.hidden
+  const audio = createAudioStore(ctx)
 
   // ---- compiled events -----------------------------------------------------
 
@@ -84,6 +88,12 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
       end: projectLength(store.project)
     }),
     schedule(event, time, seconds) {
+      if (event.audio) {
+        const buffer = audio.get(event.audio)
+        const spb = 60 / store.project.bpm
+        if (buffer) scheduled.push(engine.playBuffer(buffer, time, (event.offset + (event.skip ?? 0)) * spb, seconds, event.trackId, event.v))
+        return
+      }
       const patch = resolvePatch(store.project, event.instrument)
       scheduled.push(engine.play(patch, event.n, event.v, time, seconds, event.trackId))
       if (scheduled.length > 256) scheduled = scheduled.filter((v) => !v.dead)
@@ -119,6 +129,9 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     if (ctx.state === 'suspended') ctx.resume()
     const track = selectedTrack()
     if (!track) return toast('Add a track first — the keyboard plays the selected track.')
+    if (resolvePatch(store.project, track.instrument).model === 'audio') {
+      return toast('This track holds a recording. Select an instrument track to play the keyboard.')
+    }
     if (held.has(midi)) finishNote(midi)
     const voice = engine.noteOn(resolvePatch(store.project, track.instrument), midi, velocity, ctx.currentTime, track.id)
     held.set(midi, { voice, beat: transport.currentBeat(), trackId: track.id, velocity, down: true })
@@ -196,6 +209,68 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     toast(`Recorded ${take.notes.length} note${take.notes.length > 1 ? 's' : ''}.`)
   }
 
+  // ---- recordings -----------------------------------------------------------
+
+  const keyText = (key) => `${chordName({ root: key.root, scale: 'major' }, 0)} ${key.scale}`
+
+  // Bring recordings the project mentions back from browser storage.
+  function loadAudio() {
+    const ids = Object.keys(store.project.audio)
+    Promise.all(ids.map((id) => audio.load(id))).then((found) => {
+      if (ids.length) store.emit('pattern') // redraw: clips know now whether their sound is there
+      const missing = found.filter((ok) => !ok).length
+      if (missing) toast(`${missing} recording${missing > 1 ? 's are' : ' is'} not on this device. Import the same file again to reconnect it.`)
+    })
+  }
+
+  async function importAudio(files) {
+    const list = [...files].filter((f) => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|oga|flac|opus|webm)$/i.test(f.name))
+    if (!list.length) return toast('That is not an audio file. Use MP3, WAV, M4A, OGG or FLAC.')
+    if (ctx.state === 'suspended') ctx.resume()
+    for (const file of list) {
+      toast(`Reading “${file.name}” and listening for its tempo and key…`)
+      try {
+        // The same file as a recording that went missing? Reconnect it.
+        const stem = file.name.replace(/\.[a-z0-9]{2,5}$/i, '')
+        const lost = Object.entries(store.project.audio).find(([id, a]) => !audio.has(id) && a.name === stem)
+        const id = lost?.[0] ?? uid('aud')
+        const { asset, stored } = await audio.add(id, file)
+        if (lost) {
+          store.emit('pattern')
+          toast(`Reconnected “${asset.name}”.`)
+          continue
+        }
+        const fresh = store.project.clips.length === 0
+        const bar = store.project.beatsPerBar
+        const clip = store.change((p) => {
+          p.audio[id] = asset
+          // An empty song takes its tempo and key from the recording.
+          const follow = fresh && asset.bpm
+          if (follow) p.bpm = clamp(Math.round(asset.bpm), 20, 300)
+          if (fresh && asset.key) p.key = asset.key
+          if (fresh) p.name = asset.name.slice(0, 60)
+          const track = addTrack(p, { instrument: 'audio', name: asset.name.slice(0, 40), reverb: 0, volume: 0.8 })
+          const offset = follow ? (asset.firstBeat * p.bpm) / 60 : 0
+          return addClip(p, {
+            trackId: track.id,
+            kind: 'audio',
+            audioId: id,
+            gain: 1,
+            name: asset.name.slice(0, 40),
+            start: fresh ? 0 : snapFloor(Math.max(0, transport.currentBeat()), bar),
+            offset,
+            length: audioBeats(p, asset) - offset
+          })
+        })
+        select({ trackId: clip.trackId, clipId: clip.id })
+        const heard = [asset.bpm ? `about ${asset.bpm} bpm` : 'no steady beat found', asset.key ? `key ${keyText(asset.key)}` : null].filter(Boolean).join(', ')
+        toast(`Imported “${asset.name}”: ${heard} (estimates).${fresh && asset.bpm ? ' The song now uses that tempo and key.' : ''}${stored ? '' : ' The browser would not store the file, so it will need importing again after a reload.'}`)
+      } catch (err) {
+        toast(`Could not import “${file.name}”: ${err.message}.`)
+      }
+    }
+  }
+
   // ---- actions (what the views can ask for) --------------------------------
 
   function select({ trackId = store.view.selectedTrackId, clipId = store.view.selectedClipId }) {
@@ -244,6 +319,49 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     setKey(change) {
       releaseAll()
       store.change((p) => (p.key = { ...p.key, ...change }))
+    },
+
+    // ---- recordings ----
+    importAudio,
+    audioInfo(clip) {
+      const asset = store.project.audio[clip.audioId]
+      return asset ? { asset, ready: audio.has(clip.audioId) } : null
+    },
+    // The furthest a clip's right edge may be dragged: a recording has an end.
+    maxLength(clip) {
+      const asset = clip.kind === 'audio' && store.project.audio[clip.audioId]
+      return asset ? Math.max(0.125, audioBeats(store.project, asset) - clip.offset) : Infinity
+    },
+    useAudioTempo(clipId) {
+      const clip = findClip(store.project, clipId)
+      const asset = clip && store.project.audio[clip.audioId]
+      if (!asset?.bpm) return
+      store.change((p) => {
+        setBpm(p, clamp(Math.round(asset.bpm), 20, 300))
+        // Line the recording's beats up with the grid: start the clip on its first beat.
+        const first = (asset.firstBeat * p.bpm) / 60
+        if (clip.offset < first) {
+          clip.length -= first - clip.offset
+          clip.offset = first
+        }
+      })
+      toast(`Song tempo set to ${store.project.bpm} bpm and the recording lined up with the grid. Shift-drag the clip to nudge it if the beat is off.`)
+    },
+    useAudioKey(clipId) {
+      const asset = store.project.audio[findClip(store.project, clipId)?.audioId]
+      if (asset?.key) actions.setKey(asset.key)
+    },
+    setClipGain(clipId, gain, commit) {
+      store.begin()
+      findClip(store.project, clipId).gain = gain
+      commit ? store.end('mix') : store.emit('mix')
+    },
+    arrangeOver(clipId) {
+      const clip = findClip(store.project, clipId)
+      const asset = clip && store.project.audio[clip.audioId]
+      if (!asset) return
+      transport.seek(clip.start)
+      openArranger({ title: asset.name, key: asset.key ?? store.project.key, bpm: null, over: true })
     },
 
     preview(midi, velocity = 0.8) {
@@ -390,7 +508,10 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
       field('root').value = String(store.project.key.root)
     }
     fromEl.hidden = !like
-    if (like) {
+    if (like?.over) {
+      field('mode').value = 'add'
+      fromEl.textContent = `Parts to play along with “${like.title}”, starting where its clip starts, in this song's tempo (${store.project.bpm} bpm). They only fit if that tempo matches the recording.`
+    } else if (like) {
       fromEl.textContent = like.bpm
         ? `At the tempo of “${like.title}” — ${like.bpm} bpm${like.key ? ', in its key' : ''}. New notes; nothing is copied from the song.`
         : `For “${like.title}”. Its tempo is not set yet (tap it in the songs tab), so the style's own tempo is used.`
@@ -530,6 +651,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     meter: $(root, '#st-meter'),
     toast: $(root, '#st-toast'),
     file: $(root, '#st-file'),
+    audioFile: $(root, '#st-audio'),
     quant: $(root, '#st-quant'),
     help: $(root, '#st-help')
   }
@@ -588,6 +710,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     warmTimer = setTimeout(() => {
       const used = new Map()
       for (const e of getEvents()) {
+        if (e.audio) continue
         if (!used.has(e.instrument)) used.set(e.instrument, new Set())
         used.get(e.instrument).add(e.n)
       }
@@ -657,6 +780,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     new: () => confirm('Start an empty project? The current one is replaced (save it first if you want to keep it).') && loadProject(blankProject()),
     demo: () => confirm('Load the demo song? The current project is replaced.') && loadProject(buildDemo()),
     save: saveFile,
+    audio: () => el.audioFile.click(),
     open: () => el.file.click(),
     wav: exportWav,
     arrange: () => openArranger(),
@@ -672,12 +796,26 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
 
   el.bpm.addEventListener('change', () => {
     const bpm = clamp(Math.round(Number(el.bpm.value)) || store.project.bpm, 20, 300)
-    store.change((p) => (p.bpm = bpm))
+    store.change((p) => setBpm(p, bpm))
   })
   el.name.addEventListener('change', () => store.change((p) => (p.name = el.name.value.trim() || 'untitled')))
   el.snap.addEventListener('change', () => {
     store.view.snap = Number(el.snap.value)
     store.emit('view')
+  })
+  el.audioFile.addEventListener('change', () => {
+    importAudio(el.audioFile.files)
+    el.audioFile.value = ''
+  })
+  // A recording can also be dropped anywhere on the studio.
+  root.addEventListener('dragover', (e) => {
+    if ([...(e.dataTransfer?.types ?? [])].includes('Files')) e.preventDefault()
+  })
+  root.addEventListener('drop', (e) => {
+    const files = [...(e.dataTransfer?.files ?? [])]
+    if (!files.length) return
+    e.preventDefault()
+    importAudio(files)
   })
   el.file.addEventListener('change', async () => {
     const file = el.file.files[0]
@@ -709,6 +847,8 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     for (const id of [...engine.channels.keys()]) engine.removeChannel(id)
     patterns.clear()
     store.load(project)
+    audio.prune(Object.keys(project.audio))
+    loadAudio()
     warmKeyboard()
   }
 
@@ -752,6 +892,11 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     }
     let skipped = 0
     for (const e of getEvents()) {
+      if (e.audio) {
+        const buffer = audio.get(e.audio)
+        if (buffer) offlineEngine.playBuffer(buffer, 0.05 + e.time * spb, e.offset * spb, e.dur * spb, e.trackId, e.v)
+        continue
+      }
       const patch = resolvePatch(project, e.instrument)
       if (patch.model === 'strudel') skipped++
       else offlineEngine.play(patch, e.n, e.v, 0.05 + e.time * spb, e.dur * spb, e.trackId)
@@ -835,7 +980,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
       const id = store.view.selectedTrackId
       for (const e of getEvents()) {
         if (e.time > beat) break
-        if (e.trackId === id && e.time + e.dur > beat) active.add(e.n)
+        if (e.trackId === id && !e.audio && e.time + e.dur > beat) active.add(e.n)
       }
     }
     keyboard.setPlaying(active)
@@ -850,8 +995,9 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   syncMixer()
   warmSong()
   warmKeyboard()
+  loadAudio()
   requestAnimationFrame(frame)
 
   // Handy in the console and for automated checks.
-  return { store, engine, transport, actions, commands, renderSong, getEvents, arrangeLike: (preset) => openArranger(preset) }
+  return { store, engine, transport, actions, commands, renderSong, getEvents, audio, arrangeLike: (preset) => openArranger(preset) }
 }

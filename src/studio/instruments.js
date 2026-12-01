@@ -218,6 +218,9 @@ export const BUILTIN_PATCHES = {
     gain: 1
   },
 
+  // A track that holds imported recordings. It has no instrument of its own.
+  audio: { name: 'Audio', family: 'audio', model: 'audio', gain: 1 },
+
   // Recorded instruments from the Strudel sound library. More lifelike than
   // the models above, but each one is downloaded on first use.
   'piano-sampled': { name: 'Grand Piano', family: 'sampled', model: 'strudel', sound: 'piano', gain: 1, env: { r: 0.3 } },
@@ -252,6 +255,7 @@ export const FAMILIES = [
   ['synth', 'Synth'],
   ['drums', 'Drums'],
   ['sampled', 'Sampled (downloads)'],
+  ['audio', 'Recordings'],
   ['custom', 'Custom']
 ]
 

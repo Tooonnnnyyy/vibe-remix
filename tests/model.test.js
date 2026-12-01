@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   addClip,
   addTrack,
+  audioBeats,
+  setBpm,
   compile,
   createProject,
   duplicateClip,
@@ -128,6 +130,61 @@ describe('compile', () => {
     expect(firstEventAt(events, 4)).toBe(1)
     expect(firstEventAt(events, 4.5)).toBe(2)
     expect(firstEventAt(events, 99)).toBe(events.length)
+  })
+})
+
+describe('audio clips', () => {
+  function withAudio() {
+    const project = createProject({ bpm: 120 })
+    project.audio.a1 = { name: 'loop', duration: 20, bpm: 120, firstBeat: 0.25, key: { root: 9, scale: 'minor' }, peaks: [0.1, 0.5] }
+    const track = addTrack(project, { instrument: 'audio' })
+    const clip = addClip(project, { trackId: track.id, kind: 'audio', audioId: 'a1', start: 8, length: 40, gain: 0.7 })
+    return { project, track, clip }
+  }
+
+  it('compile to one event carrying where in the recording to start', () => {
+    const { project, clip } = withAudio()
+    expect(audioBeats(project, project.audio.a1)).toBe(40)
+    clip.offset = 4
+    clip.length = 12
+    expect(compile(project)).toEqual([expect.objectContaining({ time: 8, dur: 12, audio: 'a1', offset: 4, v: 0.7 })])
+  })
+
+  it('sort alongside notes and respect mute', () => {
+    const { project, track } = withAudio()
+    const piano = addTrack(project, { instrument: 'piano' })
+    addClip(project, { trackId: piano.id, start: 0, length: 16, notes: [{ t: 8, d: 1, n: 60 }, { t: 2, d: 1, n: 62 }] })
+    expect(compile(project).map((e) => e.audio ?? e.n)).toEqual([62, 'a1', 60])
+    track.mute = true
+    expect(compile(project).some((e) => e.audio)).toBe(false)
+  })
+
+  it('split into two windows that together cover the same sound', () => {
+    const { project, clip } = withAudio()
+    const [left, right] = splitClip(project, clip.id, 20)
+    expect([left.start, left.length, left.offset]).toEqual([8, 12, 0])
+    expect([right.start, right.length, right.offset, right.audioId, right.gain]).toEqual([20, 28, 12, 'a1', 0.7])
+  })
+
+  it('keep the same seconds of sound when the tempo changes', () => {
+    const { project, clip } = withAudio()
+    clip.offset = 4 // 2 s in
+    clip.length = 12 // 6 s long
+    setBpm(project, 60)
+    expect(project.bpm).toBe(60)
+    expect([clip.start, clip.offset, clip.length]).toEqual([8, 2, 6])
+    expect((clip.offset * 60) / project.bpm).toBe(2)
+    expect((clip.length * 60) / project.bpm).toBe(6)
+  })
+
+  it('survive a save and reopen, and are dropped when their recording is unknown', () => {
+    const { project } = withAudio()
+    const reopened = normalizeProject(JSON.parse(JSON.stringify(project)))
+    expect(reopened.audio.a1).toMatchObject({ name: 'loop', duration: 20, bpm: 120, key: { root: 9, scale: 'minor' } })
+    expect(reopened.clips[0]).toMatchObject({ kind: 'audio', audioId: 'a1', gain: 0.7, start: 8, length: 40 })
+    const broken = JSON.parse(JSON.stringify(project))
+    delete broken.audio.a1
+    expect(normalizeProject(broken).clips).toHaveLength(0)
   })
 })
 

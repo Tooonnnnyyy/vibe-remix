@@ -26,8 +26,11 @@ Open the printed localhost URL. The studio opens with a short demo song: press
 pattern) and press ▶ play; `ctrl/cmd + enter` also plays.
 
 ```bash
-npm test          # unit tests (model, transport scheduler, instrument DSP)
+npm test          # unit tests (model, transport, instruments, arranger, audio analysis, song library)
 ```
+
+Pushes to `main` are tested, built and published to GitHub Pages by
+`.github/workflows/deploy-pages.yml`.
 
 To make a production build:
 
@@ -94,6 +97,33 @@ The models are tuned from the physics, not from recordings; for the most
 lifelike piano or violin pick the *Sampled* versions (they need a network
 connection, and are left out of WAV export, which renders offline).
 
+### Recordings
+
+**+ audio** (or dropping a file on the studio) adds a recording you have the
+right to use — MP3, WAV, M4A, OGG or FLAC — as a clip on its own track. Like
+every clip it can be moved, trimmed, split and duplicated without losing
+anything, and it is included in **export wav**.
+
+On import the app listens to it and estimates:
+
+- **tempo**, in two steps: autocorrelation of the "onset strength" finds a
+  pulse; that pulse and its simple relatives (×2, ÷2, ×3/2 …) are then each
+  tried as a click track against the onsets, and the best-fitting one wins.
+- **where the beats fall**, so the clip can be lined up with the grid.
+- **key**, by comparing how much of each of the 12 note names the recording
+  contains with the typical profile of every major and minor key.
+
+An empty song takes the recording's tempo and key straight away; otherwise the
+clip editor offers **use its tempo** / **use its key**. With those set, scale
+lock, the chord keys and **✨ arrange over it** all fit the recording.
+
+Limits worth knowing: a recording always plays at its own speed (it is never
+stretched). The estimates are estimates — outside roughly 70–140 bpm a tempo
+may come out an octave away (68 as 136, 174 as 87), and a key may come out as
+its relative (C major for A minor, which uses the same notes). The sound is
+stored by the browser, not in the project file: opening a project on another
+device asks for the same file again and reconnects it.
+
 ### Code clips
 
 **+ code clip** adds a clip whose notes come from Strudel code instead of
@@ -119,6 +149,8 @@ first when a file contains any. Only open project files you trust.
 | `src/studio/transport.js` | playback clock and lookahead scheduler |
 | `src/studio/engine.js` | Web Audio voices, mixer, reverb, limiter |
 | `src/studio/dsp.js` | piano and plucked-string models, WAV encoder |
+| `src/studio/analysis.js` | tempo, beat position and key of a recording |
+| `src/studio/audio-store.js` | imported recordings: decoding and browser storage |
 | `src/studio/instruments.js` | the built-in patches |
 | `src/studio/arranger.js` | the song generator behind ✨ arrange |
 | `src/studio/music.js` | notes, scales, chords |
@@ -133,7 +165,9 @@ Streaming services (Spotify, Apple Music, YouTube Music, 汽水音乐, 网易云
 license their audio for listening only: it is streamed encrypted, apps get no
 access to the sound, and Spotify's developer policy forbids mixing or
 overlapping it with other audio outright. So there is no "paste a link and
-remix it". What the **songs** tab does instead:
+remix it". To work with an actual recording, import a file you have the right
+to use (see *Recordings* above). To collect songs as references, the **songs**
+tab does this:
 
 1. **Import a screenshot** — drop, paste (`Ctrl/⌘ V`) or choose one: a
    "now playing" screen, a playlist, or the BGM tag on a short video. The text

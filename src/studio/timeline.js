@@ -43,9 +43,40 @@ export function createTimeline(root, { store, actions }) {
 
   // ---- rendering -----------------------------------------------------------
 
+  // The stretch of a recording's waveform that a clip shows, as an SVG outline.
+  function waveform(clip, asset, width) {
+    const perBeat = (asset.peaks.length / asset.duration) * (60 / store.project.bpm) // peaks per beat
+    const from = clip.offset * perBeat
+    const count = clip.length * perBeat
+    const bars = Math.max(2, Math.min(Math.floor(width / 2), 800))
+    let top = ''
+    let bottom = ''
+    for (let i = 0; i < bars; i++) {
+      const a = Math.floor(from + (i / bars) * count)
+      const b = Math.max(a + 1, Math.floor(from + ((i + 1) / bars) * count))
+      let peak = 0
+      for (let k = a; k < b; k++) peak = Math.max(peak, asset.peaks[k] ?? 0)
+      const h = Math.max(1, peak * 46)
+      top += `${i},${(50 - h).toFixed(1)} `
+      bottom = `${i},${(50 + h).toFixed(1)} ` + bottom
+    }
+    return `<svg class="clip__wave" viewBox="0 0 ${bars - 1} 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${top}${bottom}"/></svg>`
+  }
+
   function clipHtml(clip, color) {
     const { view } = store
     const width = Math.max(4, clip.length * ppb())
+    if (clip.kind === 'audio') {
+      const info = actions.audioInfo(clip)
+      const missing = !info?.ready
+      return `<div class="clip clip--audio${clip.id === view.selectedClipId ? ' is-selected' : ''}${missing ? ' clip--error' : ''}"
+          data-clip="${clip.id}" style="left:${clip.start * ppb()}px;width:${width}px;--c:${esc(color)}"
+          title="${esc(missing ? `${clip.name}: the sound is not on this device — import the file again` : clip.name)}">
+        <span class="clip__name">♫ ${esc(clip.name)}${missing ? ' (missing)' : ''}</span>
+        ${info ? waveform(clip, info.asset, width) : ''}
+        <span class="clip__h clip__h--l" data-trim="l"></span><span class="clip__h clip__h--r" data-trim="r"></span>
+      </div>`
+    }
     const notes = visibleNotes(clip, actions.notesFor(clip))
     let preview = ''
     if (notes.length) {
@@ -227,7 +258,7 @@ export function createTimeline(root, { store, actions }) {
           target.trackId = store.project.tracks[rowIndexAt(ev.clientY)].id
           store.view.selectedTrackId = target.trackId
         } else if (mode === 'trim-r') {
-          target.length = Math.max(min, snap(orig.start + orig.length + delta, grid) - orig.start)
+          target.length = clamp(snap(orig.start + orig.length + delta, grid) - orig.start, min, actions.maxLength(target))
         } else {
           // The left edge cannot reveal content before beat 0 of the clip.
           const start = clamp(

@@ -11,7 +11,8 @@ function rig({ events = [], loop = { on: false, start: 0, end: 4 }, bpm = 120, e
   const transport = new Transport({
     ctx,
     getState: () => state,
-    schedule: (event, time, seconds) => scheduled.push({ n: event.n, time: +time.toFixed(4), seconds }),
+    schedule: (event, time, seconds) =>
+      scheduled.push(event.audio ? { audio: event.audio, time: +time.toFixed(4), seconds: +seconds.toFixed(4), skip: event.skip ?? 0 } : { n: event.n, time: +time.toFixed(4), seconds }),
     click: (time, accent) => clicks.push({ time: +time.toFixed(4), accent }),
     onStop
   })
@@ -122,6 +123,46 @@ describe('Transport', () => {
     expect(transport.currentBeat()).toBeCloseTo(4, 1)
     expect(scheduled.map((s) => s.n)).toEqual([60, 72])
     expect(scheduled[1].seconds).toBe(0.25)
+  })
+
+  describe('recordings', () => {
+    const song = { time: 2, dur: 16, audio: 'a1', offset: 0, v: 1 }
+
+    it('starts a recording from its beginning when playback reaches it', () => {
+      const { transport, scheduled, run } = rig({ events: [song], end: 100 })
+      transport.play(0)
+      run(1.2)
+      expect(scheduled).toEqual([{ audio: 'a1', time: 1.06, seconds: 8, skip: 0 }])
+    })
+
+    it('starts part-way through when playback begins inside it', () => {
+      const { transport, scheduled, run } = rig({ events: [note(0, 60), song, note(6, 64)], end: 100 })
+      transport.play(6)
+      run(0.3)
+      // 4 beats in: skip 4 beats (2 s) of sound, 12 beats (6 s) remain
+      expect(scheduled).toEqual([{ audio: 'a1', time: 0.06, seconds: 6, skip: 4 }, { n: 64, time: 0.06, seconds: 0.5 }])
+    })
+
+    it('does the same after a seek, and never twice', () => {
+      const { transport, scheduled, run } = rig({ events: [song], end: 100 })
+      transport.play(0)
+      run(0.2)
+      transport.seek(10)
+      run(1)
+      expect(scheduled).toHaveLength(1)
+      expect(scheduled[0]).toMatchObject({ audio: 'a1', skip: 8, seconds: 4 })
+    })
+
+    it('cuts a recording at the end of a loop and restarts it on each pass', () => {
+      const { transport, scheduled, run } = rig({ events: [{ ...song, time: 0 }], loop: { on: true, start: 2, end: 6 }, end: 100 })
+      transport.play(2)
+      run(4.3) // 8.6 beats: two full passes of the 4-beat loop, the third just begun
+      expect(scheduled.map((s) => [s.time, s.seconds, s.skip])).toEqual([
+        [0.06, 2, 2],
+        [2.06, 2, 2],
+        [4.06, 2, 2]
+      ])
+    })
   })
 
   it('seeks while playing', () => {
