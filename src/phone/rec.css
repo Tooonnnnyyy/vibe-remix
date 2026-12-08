@@ -1,0 +1,77 @@
+/* The phone's one job: a big record button. */
+.rec {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.rec h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.rec__sub,
+.rec__room,
+.rec__note {
+  color: var(--color-text-secondary);
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+.rec__room {
+  margin: 0;
+}
+
+.rec__button {
+  width: 200px;
+  height: 200px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-error);
+  color: var(--color-on-accent);
+  font: 600 1.25rem var(--font-body);
+  cursor: pointer;
+}
+
+.rec__button[aria-pressed='true'] {
+  background: var(--color-accent);
+}
+
+.rec__button:disabled {
+  opacity: 0.5;
+}
+
+.rec__time {
+  margin: 0;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec__status {
+  margin: 0;
+  min-height: 2.8em;
+}
+
+.rec__list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.rec__list li {
+  padding: 8px 12px;
+  border-radius: var(--radius-element);
+  background: var(--color-background-surface);
+  text-align: left;
+  font-size: 0.875rem;
+}

@@ -58,5 +58,7 @@ function fakeClient() {
 // GitHub Pages serves the site from /vibe-remix/, so its build sets VITE_BASE.
 export default defineConfig({
   base: process.env.VITE_BASE || '/',
-  plugins: [assistDev()]
+  plugins: [assistDev()],
+  // Two pages: the app, and the small recorder a phone opens.
+  build: { rollupOptions: { input: { main: 'index.html', rec: 'rec.html' } } }
 })
