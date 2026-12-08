@@ -7,6 +7,7 @@ import { PRESETS } from './presets.js'
 import { formatScript } from './ops.js'
 import { esc } from './dom.js'
 import { createVoice, localCommand, worthSending } from '../assist/voice.js'
+import { track } from '../analytics.js'
 
 const IDEAS = ['make it slower and warmer', 'give the melody to a flute', 'busier drums', 'add an echo to the melody', 'repeat bars 1–8 once more', 'a new sad piano song']
 
@@ -278,6 +279,8 @@ export function createConsole(root, { store, actions, accessCode }) {
     let spokenReply = ''
     try {
       const result = await actions.ask(text, { history: history.slice(), signal: cancel.signal })
+      // Counted: how the request was made and how it ended — never its words.
+      track('assistant_request', { input: spoken ? 'voice' : 'typed', outcome: result.error ?? 'ok', changes: result.error ? 0 : result.log.filter((line) => line.ok).length })
       if (result.error) {
         say(result.error === 'cancelled' ? 'note' : 'error', result.message)
         if (result.error === 'access_code') {

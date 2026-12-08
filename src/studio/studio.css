@@ -1581,3 +1581,8 @@ body[data-mode='studio'] {
     height: 140px;
   }
 }
+
+.help__note {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
