@@ -13,8 +13,8 @@ const FIRST_TOUCH_KEY = 'vibe-remix:first-touch'
 // purpose: zoom, undo/redo, rewind and other moves that say nothing about what
 // people come here to do.
 const TRACKED = {
-  bar: new Set(['play', 'rec', 'arrange', 'console', 'audio', 'pattern', 'clip', 'split', 'save', 'open', 'wav', 'demo', 'new', 'help']),
-  act: new Set(['mic', 'call', 'run', 'import', 'export', 'undo-answer', 'clear', 'add', 'add-typed', 'batch', 'arrange', 'tap', 'search'])
+  bar: new Set(['play', 'rec', 'arrange', 'console', 'audio', 'mic', 'pattern', 'clip', 'split', 'save', 'open', 'wav', 'demo', 'new', 'help']),
+  act: new Set(['mic', 'call', 'run', 'import', 'export', 'undo-answer', 'clear', 'add', 'add-typed', 'batch', 'arrange', 'to-track', 'tap', 'search'])
 }
 
 /** utm_* parameters of a URL as a plain object (empty when there are none). */

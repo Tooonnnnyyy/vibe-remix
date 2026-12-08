@@ -7,12 +7,15 @@
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/studio/studio.css" />
     <link rel="stylesheet" href="/src/library/library.css" />
+    <link rel="stylesheet" href="/src/dj/dj.css" />
+    <link rel="stylesheet" href="/src/theme.css" />
   </head>
   <body>
     <header class="topbar">
       <h1>vibe<span class="accent">.remix</span></h1>
       <nav class="tabs" role="tablist" aria-label="mode">
         <button class="tab" role="tab" data-mode="studio" type="button">studio</button>
+        <button class="tab" role="tab" data-mode="dj" type="button">dj</button>
         <button class="tab" role="tab" data-mode="songs" type="button">songs</button>
         <button class="tab" role="tab" data-mode="code" type="button">live code</button>
       </nav>
@@ -53,6 +56,7 @@
           <button class="btn-s" data-bar="loop-sel" type="button" title="loop the selected clip">loop clip</button>
           <button class="btn-s" data-bar="clip" type="button" title="add an empty clip at the playhead on the selected track (or double-click a lane)">+ clip</button>
           <button class="btn-s" data-bar="pattern" type="button" title="add a clip whose notes come from Strudel code">+ code clip</button>
+          <button class="btn-s btn-s--rec" id="st-mic" data-bar="mic" type="button" aria-pressed="false" title="record your voice or an instrument through the microphone onto a new track, while the song plays">🎤 mic</button>
           <button class="btn-s" data-bar="audio" type="button" title="add a recording you have the right to use (MP3, WAV, M4A …) — or drop the file on the timeline. Its tempo and key are estimated.">+ audio</button>
         </div>
         <button class="btn-s btn-s--magic" data-bar="console" type="button" title="start from a preset, ask the assistant for changes, or edit the song's script">✨ presets &amp; assistant</button>
@@ -163,6 +167,9 @@
         <form method="dialog"><button class="btn-s" type="submit">close</button></form>
       </dialog>
     </main>
+
+    <!-- DJ: two decks and a mixer for the project's recordings -->
+    <main id="view-dj" class="djview" hidden></main>
 
     <!-- Songs: collect reference songs from screenshots or search -->
     <main id="view-songs" class="lib" hidden></main>

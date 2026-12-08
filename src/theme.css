@@ -1,0 +1,304 @@
+/* The look of the whole app: Astryx "Neutral" (Meta's open-source design
+   system, MIT), dark mode. Token values are copied from its theme source
+   (packages/themes/neutral); the component rules mirror its buttons, inputs
+   and focus ring in plain CSS. Loaded last, so it restyles every view.
+
+   The idea of the theme: an achromatic grey ramp with a near-white accent, so
+   the only colour on screen is the music — track colours, clips, meters. */
+
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
+
+:root {
+  color-scheme: dark;
+
+  /* Astryx Neutral, dark */
+  --color-background-body: #1b1b1b;
+  --color-background-surface: #262626;
+  --color-background-gray: #303030;
+  --color-neutral: #ffffff1a;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #9e9e9e;
+  --color-text-disabled: #525252;
+  --color-border: #ffffff1a;
+  --color-border-emphasized: #525252;
+  --color-border-control: #777777;
+  --color-accent: #f1f1f1;
+  --color-on-accent: #111111;
+  --color-accent-muted: #474747;
+  --color-overlay-hover: #ffffff0d;
+  --color-overlay-pressed: #ffffff1a;
+  --color-success: #64af4c;
+  --color-error: #ff705d;
+  --color-error-muted: #ff98903d;
+  --color-warning: #ffce2f;
+  --color-info-text: #a1caff;
+  --radius-inner: 0.375rem;
+  --radius-element: 0.625rem;
+  --radius-container: 0.75rem;
+  --size-element-sm: 28px;
+  --duration-fast: 125ms;
+  --ease-standard: cubic-bezier(0.24, 1, 0.4, 1);
+  --shadow-low: 0 2px 4px oklch(0 0 0 / 25%), 0 4px 8px oklch(0 0 0 / 40%), inset 0 0 0 1px oklch(1 0 0 / 8%);
+  --shadow-high: 0 4px 6px oklch(0 0 0 / 50%), 0 12px 24px oklch(0 0 0 / 70%), inset 0 0 0 1px oklch(1 0 0 / 15%);
+  --font-body: Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-code: ui-monospace, 'SF Mono', Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+  /* The app's own names, pointed at the theme */
+  --bg: var(--color-background-body);
+  --bg-raised: var(--color-background-surface);
+  --fg: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --accent: var(--color-accent);
+  --accent-2: var(--color-info-text);
+  --border: var(--color-border);
+}
+
+.studio,
+.djview,
+.lib {
+  --sunk: #111111;
+  --line: #ffffff17;
+  --line-soft: #ffffff09;
+  --rec: var(--color-error);
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.4286;
+}
+
+/* Code stays in a code face: the live-code editor, scripts, patches, numbers on the clock. */
+textarea,
+.editor,
+.con__editor,
+kbd,
+#st-pos {
+  font-family: var(--font-code);
+}
+
+.topbar {
+  align-items: center;
+  padding: 8px 16px;
+}
+
+.topbar h1 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.accent {
+  color: var(--color-text-secondary);
+}
+
+/* Tabs: a segmented control — a quiet track, the chosen item filled. */
+.tabs {
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-element);
+  background: var(--color-neutral);
+}
+
+.tab {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-inner);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.tab.is-on {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* Buttons: no outline, a neutral fill; hover and press are light overlays. */
+.btn-s,
+.btn {
+  min-height: var(--size-element-sm);
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: var(--radius-element);
+  background: var(--color-neutral);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
+}
+
+.btn {
+  min-height: 36px;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+}
+
+.btn-s:hover,
+.btn:hover {
+  background-image: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover));
+  box-shadow: none;
+}
+
+.btn-s:active,
+.btn:active {
+  background-image: linear-gradient(var(--color-overlay-pressed), var(--color-overlay-pressed));
+  transform: scale(0.98);
+}
+
+.btn-s:disabled {
+  opacity: 0.5;
+}
+
+/* Primary: the one thing to do next. */
+.btn-s--magic,
+.btn-s--play,
+.btn--play {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.btn-s--play {
+  min-width: 34px;
+}
+
+/* On / pressed states keep the accent as a ring, not a fill, so "primary" stays unique. */
+.btn-s.is-on {
+  background-color: var(--color-accent-muted);
+  color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 1px var(--color-border-control);
+}
+
+.btn-s--play.is-on {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: none;
+}
+
+.btn-s--rec {
+  color: var(--color-error);
+}
+
+.btn-s--rec.is-on,
+.con__mic.is-on,
+.con__call.is-on {
+  background-color: var(--color-error);
+  color: var(--color-on-accent);
+  box-shadow: none;
+}
+
+/* Inputs */
+.studio input[type='number'],
+.studio input[type='text'],
+.studio input[type='password'],
+.studio input:not([type]),
+.studio select,
+.studio textarea,
+.djview select,
+.lib input,
+.lib select,
+.lib textarea {
+  min-height: var(--size-element-sm);
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-element);
+  background: var(--color-background-surface);
+  color: var(--color-text-primary);
+  font-size: 0.8125rem;
+  padding: 0.125rem 0.5rem;
+}
+
+.studio textarea,
+.lib textarea {
+  font-size: 0.75rem;
+}
+
+.studio input:focus-visible,
+.studio select:focus-visible,
+.studio textarea:focus-visible,
+.djview select:focus-visible,
+.lib input:focus-visible,
+.lib select:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 2px var(--color-accent-muted);
+}
+
+input[type='range'] {
+  accent-color: var(--color-accent);
+}
+
+/* Surfaces */
+.dock__tab {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.dock__tab.is-on {
+  color: var(--color-text-primary);
+  border-bottom-color: var(--color-accent);
+}
+
+.help {
+  border: 0;
+  border-radius: var(--radius-container);
+  background: var(--color-background-surface);
+  box-shadow: var(--shadow-high);
+}
+
+.toast {
+  border: 0;
+  border-radius: var(--radius-element);
+  background: var(--color-background-gray);
+  box-shadow: var(--shadow-low);
+}
+
+.con__card,
+.dj__deck,
+.dj__mixer {
+  border-radius: var(--radius-container);
+}
+
+.con__card:hover,
+.con__card:focus-visible {
+  border-color: var(--color-border-control);
+  background-image: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover));
+}
+
+.con__col h3,
+.inst__fx-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.con__line--you,
+.con__state {
+  color: var(--color-info-text);
+}
+
+.con__line--ok::before {
+  color: var(--color-success);
+}
+
+.con__idea {
+  min-height: 24px;
+  border-color: var(--color-border-emphasized);
+}
+
+.knob output {
+  color: var(--color-text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

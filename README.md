@@ -128,6 +128,18 @@ its relative (C major for A minor, which uses the same notes). The sound is
 stored by the browser, not in the project file: opening a project on another
 device asks for the same file again and reconnects it.
 
+### Microphone and songs from the library
+
+**🎤 mic** records your voice or an instrument through the microphone onto a new
+track while the song plays; press it again to stop. The take lands where
+recording started. Use headphones, or the song is recorded too.
+
+In the **songs** tab, **→ track** puts a saved song's 30-second preview on a
+studio track and measures its tempo and key, so you can play, arrange and remix
+over it. A preview belongs to its rights holder: it is for practising, and is
+left out of WAV exports. For a full-length version, import your own copy with
+**+ audio**.
+
 ### Code clips
 
 **+ code clip** adds a clip whose notes come from Strudel code instead of
@@ -256,6 +268,41 @@ without a key, run `ASSIST_FAKE=1 npm run dev`: a stand-in that knows the words
 | `src/studio/studio.js` | wires views, store, engine and transport together |
 | `src/strudel.js` | Strudel setup, plus the bridges the studio uses (sampled sounds, pattern → notes) |
 | `src/library/` | the songs tab: `ocr.js` (screenshot → lines), `text.js` (lines → searches, tap tempo), `search.js` (song lookup), `library.js` (the view) |
+
+## DJ mode
+
+The **dj** tab is two decks and a mixer for the recordings already in the
+project: imported files, microphone takes, and song previews. It is built for
+people who have never DJed.
+
+- **sync** matches a deck's tempo to the other one (also at half or double
+  time, within the tempo fader's ±8%) and lines the beats up.
+- **✨ mix to the other deck** performs a whole transition by itself: it starts
+  and syncs the other deck, then runs a *fade*, *bass swap*, *filter fade*,
+  *echo out* or *cut* over 4, 8 or 16 bars, moving the crossfader, EQ, filter
+  and echo for you.
+- By hand: play, cue (CDJ style), tempo, nudge, beat loops (½–16 beats), four
+  hot cues, three-band EQ with bass kill, a one-knob filter (left darker,
+  right thinner), echo timed in beats, level, and an equal-power crossfader.
+- Keys shown as Camelot codes, with a line saying whether the two tracks' keys
+  and tempos suit each other.
+- Keyboard, as in Mixxx: `D`/`L` play, `F`/`;` cue, `1`/`6` sync, `Q`/`U`
+  loop, `W E`/`I O` halve and double, `A S`/`J K` nudge, `Z X C V`/`M , . /`
+  hot cues (shift clears), `B`/`N` bass kill, `G`/`H` crossfader, `T` mix.
+
+The numbers follow Mixxx where it documents them (EQ split at 246 Hz and
+2.5 kHz, a filter that is neutral in the middle); the transitions follow the
+ones djay and DJ.Studio automate. `src/dj/mix.js` holds the arithmetic,
+`deck.js` the audio, `dj.js` the screen.
+
+## Look
+
+The interface uses the **Neutral** theme of [Astryx](https://github.com/facebook/astryx),
+Meta's open-source design system (MIT): an achromatic grey ramp with a
+near-white accent and the Figtree typeface, so the only colour on screen is
+the music. Its token values and its button, input and focus rules are applied
+in plain CSS in `src/theme.css`; Astryx's React components are not used. Dark
+mode only.
 
 ## Measuring visits (Google Analytics 4)
 

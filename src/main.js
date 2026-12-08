@@ -9,11 +9,13 @@ import { startStrudel, getAudioContext, strudelBridge, patternToNotes } from './
 import { initCodeMode } from './code-mode.js'
 import { initStudio } from './studio/studio.js'
 import { initLibrary } from './library/library.js'
+import { initDj } from './dj/dj.js'
 import { initAnalytics, sent, trackView } from './analytics.js'
 
 const MODE_KEY = 'vibe-remix:mode'
 const TAGLINES = {
   studio: 'play instruments, record takes, arrange them on a timeline',
+  dj: 'mix your recordings on two decks — sync and transitions are one button',
   songs: 'collect the songs you hear — from a screenshot or a search',
   code: 'live-code the vibe with Strudel'
 }
@@ -23,6 +25,7 @@ startStrudel()
 
 const views = {
   studio: document.getElementById('view-studio'),
+  dj: document.getElementById('view-dj'),
   songs: document.getElementById('view-songs'),
   code: document.getElementById('view-code')
 }
@@ -32,12 +35,25 @@ const studio = initStudio(views.studio, { getAudioContext, strudelBridge, patter
 const library = initLibrary(views.songs, {
   isActive: () => !views.songs.hidden,
   // "Arrange" on a saved song: open the studio's arranger at that song's tempo.
+  // "→ track": load the song's preview onto a studio track.
+  onAddToTrack(song) {
+    setMode('studio')
+    return studio.addSongPreview(song)
+  },
   onArrange(preset) {
     setMode('studio')
     studio.arrangeLike(preset)
   }
 })
-if (import.meta.env.DEV) Object.assign(window, { studio, library, analyticsSent: sent })
+const dj = initDj(views.dj, {
+  ctx: getAudioContext(),
+  out: studio.engine.master, // through the same limiter and meter as the studio
+  isActive: () => !views.dj.hidden,
+  // Every recording in the project that has finished loading.
+  getAssets: () => Object.entries(studio.store.project.audio).filter(([id]) => studio.audio.has(id)).map(([id, a]) => ({ id, ...a })),
+  getBuffer: (id) => studio.audio.get(id)
+})
+if (import.meta.env.DEV) Object.assign(window, { studio, library, dj, analyticsSent: sent })
 
 let shown = null
 function setMode(mode) {
@@ -58,6 +74,7 @@ function setMode(mode) {
   if (location.hash.slice(1) !== mode) history.replaceState(null, '', `#${mode}`)
   if (mode !== 'studio') studio.actions.releaseAll()
   if (mode !== 'songs') library.stop()
+  if (mode === 'dj') dj.refresh()
   if (mode !== shown) trackView((shown = mode))
 }
 
