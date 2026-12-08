@@ -9,6 +9,7 @@ import { startStrudel, getAudioContext, strudelBridge, patternToNotes } from './
 import { initCodeMode } from './code-mode.js'
 import { initStudio } from './studio/studio.js'
 import { initLibrary } from './library/library.js'
+import { initAnalytics, sent, trackView } from './analytics.js'
 
 const MODE_KEY = 'vibe-remix:mode'
 const TAGLINES = {
@@ -17,6 +18,7 @@ const TAGLINES = {
   code: 'live-code the vibe with Strudel'
 }
 
+initAnalytics()
 startStrudel()
 
 const views = {
@@ -35,8 +37,9 @@ const library = initLibrary(views.songs, {
     studio.arrangeLike(preset)
   }
 })
-if (import.meta.env.DEV) Object.assign(window, { studio, library })
+if (import.meta.env.DEV) Object.assign(window, { studio, library, analyticsSent: sent })
 
+let shown = null
 function setMode(mode) {
   if (!views[mode]) mode = 'studio'
   for (const [name, view] of Object.entries(views)) view.hidden = name !== mode
@@ -55,6 +58,7 @@ function setMode(mode) {
   if (location.hash.slice(1) !== mode) history.replaceState(null, '', `#${mode}`)
   if (mode !== 'studio') studio.actions.releaseAll()
   if (mode !== 'songs') library.stop()
+  if (mode !== shown) trackView((shown = mode))
 }
 
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => setMode(tab.dataset.mode)))

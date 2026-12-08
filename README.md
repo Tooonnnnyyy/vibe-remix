@@ -257,6 +257,34 @@ without a key, run `ASSIST_FAKE=1 npm run dev`: a stand-in that knows the words
 | `src/strudel.js` | Strudel setup, plus the bridges the studio uses (sampled sounds, pattern → notes) |
 | `src/library/` | the songs tab: `ocr.js` (screenshot → lines), `text.js` (lines → searches, tap tempo), `search.js` (song lookup), `library.js` (the view) |
 
+## Measuring visits (Google Analytics 4)
+
+Off by default. Set `VITE_GA_ID` to a GA4 measurement id (`G-XXXXXXX`) in the
+host's environment and rebuild; `src/analytics.js` then loads the Google tag.
+Browsers that send "do not track" or Global Privacy Control are not counted.
+
+| event | when | parameters |
+| --- | --- | --- |
+| `page_view` | a tab is opened (studio, songs, live code) | `page_title`, `page_location` ending in `#tab` |
+| `preset_run` | a preset is started | `preset_id` |
+| `assistant_request` | the assistant answered or failed | `input` (typed / voice), `outcome`, `changes` |
+| `assistant_option` | a suggested next step was tapped | — |
+| `toolbar_action` | play, record, arrange, save, export wav … | `action` |
+| `console_action`, `songs_action` | talk, call, run / import / export script, song lookups … | `action` |
+| `panel_open` | a bottom panel tab is opened | `panel` |
+
+What people type or say, their songs and their files are never sent.
+
+**Campaign links.** Add UTM tags to any link you share and GA4 attributes the
+visit to them: `https://vibe-remix.vercel.app/?utm_source=xiaohongshu&utm_medium=social&utm_campaign=launch`.
+Keep the values lower-case and reuse them exactly (`utm_source` = where the
+link is posted, `utm_medium` = `social` / `email` / `referral` / `qr`,
+`utm_campaign` = what you are promoting, `utm_content` = which post or
+button). The first source a visitor ever arrived from is also kept as the user
+properties `first_source`, `first_medium` and `first_campaign`; to report on
+those, register them as user-scoped custom dimensions in GA4 (Admin → Custom
+definitions).
+
 ## Songs
 
 Streaming services (Spotify, Apple Music, YouTube Music, 汽水音乐, 网易云 …)
