@@ -7,12 +7,15 @@
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/studio/studio.css" />
     <link rel="stylesheet" href="/src/library/library.css" />
+    <link rel="stylesheet" href="/src/dj/dj.css" />
+    <link rel="stylesheet" href="/src/theme.css" />
   </head>
   <body>
     <header class="topbar">
       <h1>vibe<span class="accent">.remix</span></h1>
       <nav class="tabs" role="tablist" aria-label="mode">
         <button class="tab" role="tab" data-mode="studio" type="button">studio</button>
+        <button class="tab" role="tab" data-mode="dj" type="button">dj</button>
         <button class="tab" role="tab" data-mode="songs" type="button">songs</button>
         <button class="tab" role="tab" data-mode="code" type="button">live code</button>
       </nav>
@@ -164,6 +167,9 @@
         <form method="dialog"><button class="btn-s" type="submit">close</button></form>
       </dialog>
     </main>
+
+    <!-- DJ: two decks and a mixer for the project's recordings -->
+    <main id="view-dj" class="djview" hidden></main>
 
     <!-- Songs: collect reference songs from screenshots or search -->
     <main id="view-songs" class="lib" hidden></main>
