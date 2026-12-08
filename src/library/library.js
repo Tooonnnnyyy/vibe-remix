@@ -17,7 +17,7 @@ const PREFS_KEY = 'vibe-remix:songs:prefs'
 const BATCH_LIMIT = 12
 const BATCH_GAP_MS = 3200 // stays under the search API's requests-per-minute limit
 
-export function initLibrary(root, { onArrange, isActive }) {
+export function initLibrary(root, { onArrange, onAddToTrack, isActive }) {
   root.innerHTML = `
     <section class="lib__col lib__find" aria-label="find songs">
       <h2>Find a song</h2>
@@ -278,6 +278,7 @@ export function initLibrary(root, { onArrange, isActive }) {
            <button class="btn-s lib__tap" type="button" data-act="tap" title="tap in time with the song (4 or more taps) to measure its tempo">tap tempo</button>
            <label class="field"><input class="lib__bpm" type="number" min="30" max="300" step="1" value="${song.bpm ?? ''}" placeholder="bpm" aria-label="tempo in beats per minute"></label>
            <select class="lib__key" aria-label="key" title="the song's key, if you know it">${keyOptions}</select>
+           ${song.previewUrl ? `<button class="btn-s btn-s--play" type="button" data-act="to-track" title="put this song's 30-second preview on a studio track to play and remix over; its tempo and key are measured">→ track</button>` : ''}
            <button class="btn-s btn-s--magic" type="button" data-act="arrange" title="write new music at this song's tempo${song.key ? ' and key' : ''} — the tune itself is not copied">✨ arrange</button>
            <button class="th__btn" type="button" data-act="remove" aria-label="remove from my songs" title="remove">×</button>
            <span class="lib__links">listen: ${links}</span>`
@@ -369,6 +370,16 @@ export function initLibrary(root, { onArrange, isActive }) {
           button.closest('.lib__song').querySelector('.lib__bpm').value = bpm
           save()
         }
+      } else if (act === 'to-track') {
+        el.audio.pause()
+        // The studio measures the preview; keep what it heard with the song.
+        onAddToTrack?.(song).then((heard) => {
+          if (!heard) return
+          if (!song.bpm && heard.bpm) song.bpm = Math.round(heard.bpm)
+          if (!song.key && heard.key) song.key = heard.key
+          save()
+          renderSongs()
+        })
       } else if (act === 'arrange') {
         el.audio.pause()
         onArrange({ bpm: song.bpm, key: song.key, title: song.title })

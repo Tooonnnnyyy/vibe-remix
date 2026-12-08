@@ -128,6 +128,18 @@ its relative (C major for A minor, which uses the same notes). The sound is
 stored by the browser, not in the project file: opening a project on another
 device asks for the same file again and reconnects it.
 
+### Microphone and songs from the library
+
+**🎤 mic** records your voice or an instrument through the microphone onto a new
+track while the song plays; press it again to stop. The take lands where
+recording started. Use headphones, or the song is recorded too.
+
+In the **songs** tab, **→ track** puts a saved song's 30-second preview on a
+studio track and measures its tempo and key, so you can play, arrange and remix
+over it. A preview belongs to its rights holder: it is for practising, and is
+left out of WAV exports. For a full-length version, import your own copy with
+**+ audio**.
+
 ### Code clips
 
 **+ code clip** adds a clip whose notes come from Strudel code instead of

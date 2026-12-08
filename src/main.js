@@ -32,6 +32,11 @@ const studio = initStudio(views.studio, { getAudioContext, strudelBridge, patter
 const library = initLibrary(views.songs, {
   isActive: () => !views.songs.hidden,
   // "Arrange" on a saved song: open the studio's arranger at that song's tempo.
+  // "→ track": load the song's preview onto a studio track.
+  onAddToTrack(song) {
+    setMode('studio')
+    return studio.addSongPreview(song)
+  },
   onArrange(preset) {
     setMode('studio')
     studio.arrangeLike(preset)

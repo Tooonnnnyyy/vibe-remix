@@ -259,7 +259,9 @@ export function normalizeProject(raw) {
         bpm: Number(a.bpm) > 0 ? Number(a.bpm) : null,
         firstBeat: num(a.firstBeat, 0, 0),
         key: Number.isInteger(root) && root >= 0 && root < 12 ? { root, scale: a.key.scale === 'minor' ? 'minor' : 'major' } : null,
-        peaks: Array.isArray(a.peaks) ? a.peaks.slice(0, 40000).map((v) => num(v, 0, 0, 1)) : []
+        peaks: Array.isArray(a.peaks) ? a.peaks.slice(0, 40000).map((v) => num(v, 0, 0, 1)) : [],
+        // A store's 30-second preview: fine to practise over, left out of exports.
+        ...(a.preview === true && { preview: true })
       }
     }
   }

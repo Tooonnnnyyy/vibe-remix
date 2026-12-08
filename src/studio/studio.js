@@ -227,7 +227,9 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     })
   }
 
-  async function importAudio(files) {
+  // `take`: a recording just made here — it goes where recording started
+  // ({ at: beat }) and never changes the song's tempo or name.
+  async function importAudio(files, take = null, mark = null) {
     const list = [...files].filter((f) => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|oga|flac|opus|webm)$/i.test(f.name))
     if (!list.length) return toast('That is not an audio file. Use MP3, WAV, M4A, OGG or FLAC.')
     if (ctx.state === 'suspended') ctx.resume()
@@ -239,12 +241,13 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
         const lost = Object.entries(store.project.audio).find(([id, a]) => !audio.has(id) && a.name === stem)
         const id = lost?.[0] ?? uid('aud')
         const { asset, stored } = await audio.add(id, file)
+        if (mark) Object.assign(asset, mark)
         if (lost) {
           store.emit('pattern')
           toast(`Reconnected “${asset.name}”.`)
           continue
         }
-        const fresh = store.project.clips.length === 0
+        const fresh = !take && store.project.clips.length === 0
         const bar = store.project.beatsPerBar
         const clip = store.change((p) => {
           p.audio[id] = asset
@@ -261,7 +264,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
             audioId: id,
             gain: 1,
             name: asset.name.slice(0, 40),
-            start: fresh ? 0 : snapFloor(Math.max(0, transport.currentBeat()), bar),
+            start: take ? Math.max(0, take.at) : fresh ? 0 : snapFloor(Math.max(0, transport.currentBeat()), bar),
             offset,
             length: audioBeats(p, asset) - offset
           })
@@ -464,6 +467,73 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     replacePatch(id, patch) {
       store.change((p) => (p.patches[id] = patch))
     }
+  }
+
+  // ---- a song from the library ---------------------------------------------
+
+  // Put a saved song's 30-second preview on a track to practise and remix
+  // over. Returns what was heard in it ({ bpm, key }) so the library can keep it.
+  async function addSongPreview(song) {
+    if (!song?.previewUrl) {
+      toast('This song has no preview to load. Import your own copy with + audio instead.')
+      return null
+    }
+    toast(`Fetching the preview of “${song.title}”…`)
+    let blob
+    try {
+      const response = await fetch(song.previewUrl)
+      if (!response.ok) throw new Error(String(response.status))
+      blob = await response.blob()
+    } catch {
+      toast('The preview could not be downloaded. Import your own copy with + audio instead.')
+      return null
+    }
+    const name = `${song.title}${song.artist ? ` — ${song.artist}` : ''} (preview)`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80)
+    const before = new Set(Object.keys(store.project.audio))
+    await importAudio([new File([blob], `${name}.m4a`, { type: 'audio/mp4' })], null, { preview: true })
+    const id = Object.keys(store.project.audio).find((k) => !before.has(k))
+    const asset = id ? store.project.audio[id] : null
+    if (asset) toast(`“${song.title}” is on a track: ${asset.bpm ? `about ${asset.bpm} bpm` : 'no steady beat found'}${asset.key ? `, key ${keyText(asset.key)}` : ''}. It is a 30-second preview — practise and remix over it; it is left out of WAV exports.`)
+    return asset ? { bpm: asset.bpm, key: asset.key } : null
+  }
+
+  // ---- microphone ----------------------------------------------------------
+
+  // Record the microphone onto a new audio track while the song plays, so a
+  // voice or an instrument in the room can be laid over it.
+  let mic = null // { recorder, stream, chunks, at }
+  async function toggleMic() {
+    if (mic) return mic.recorder.stop()
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== 'function') {
+      return toast('This browser cannot record from a microphone.')
+    }
+    let stream
+    try {
+      // Music, not a phone call: leave the sound as the microphone hears it.
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+    } catch (err) {
+      return toast(err?.name === 'NotAllowedError' ? 'The microphone is blocked for this site. Allow it in the address bar, then try again.' : 'No microphone could be opened.')
+    }
+    if (ctx.state === 'suspended') ctx.resume()
+    const recorder = new MediaRecorder(stream)
+    const take = (mic = { recorder, stream, chunks: [], at: Math.max(0, transport.currentBeat()) })
+    recorder.ondataavailable = (e) => e.data.size && take.chunks.push(e.data)
+    recorder.onstop = async () => {
+      mic = null
+      stream.getTracks().forEach((t) => t.stop())
+      updateBar()
+      if (transport.playing) transport.stop()
+      const type = recorder.mimeType || take.chunks[0]?.type || 'audio/webm'
+      const blob = new Blob(take.chunks, { type })
+      if (blob.size < 2000) return toast('Nothing was recorded.')
+      const stamp = new Date().toTimeString().slice(0, 5).replace(':', '.')
+      const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'
+      await importAudio([new File([blob], `mic take ${stamp}.${ext}`, { type: type.split(';')[0] })], { at: take.at })
+    }
+    recorder.start()
+    if (!transport.playing) transport.play()
+    updateBar()
+    toast('Recording the microphone — press mic again to stop. Headphones keep the song out of the take.')
   }
 
   // ---- arranger ------------------------------------------------------------
@@ -737,6 +807,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   const el = {
     play: $(root, '#st-play'),
     rec: $(root, '#st-rec'),
+    mic: $(root, '#st-mic'),
     pos: $(root, '#st-pos'),
     bpm: $(root, '#st-bpm'),
     metro: $(root, '#st-metro'),
@@ -758,6 +829,8 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     el.play.classList.toggle('is-on', transport.playing && !transport.recording)
     el.rec.classList.toggle('is-on', transport.recording)
     el.rec.setAttribute('aria-pressed', transport.recording)
+    el.mic.classList.toggle('is-on', !!mic)
+    el.mic.setAttribute('aria-pressed', !!mic)
     el.metro.classList.toggle('is-on', transport.metronome)
     el.metro.setAttribute('aria-pressed', transport.metronome)
     el.loop.classList.toggle('is-on', project.loop.on)
@@ -875,6 +948,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     demo: () => confirm('Load the demo song? The current project is replaced.') && loadProject(buildDemo()),
     save: saveFile,
     audio: () => el.audioFile.click(),
+    mic: toggleMic,
     open: () => el.file.click(),
     wav: exportWav,
     arrange: () => openArranger(),
@@ -981,8 +1055,13 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     const audible = audibleTrackIds(project)
     for (const track of project.tracks) offlineEngine.setChannel(track.id, { ...track, mute: !audible.has(track.id), bpm: project.bpm }, true)
     let skipped = 0
+    let previews = 0 // store previews are for practising over, not for publishing
     for (const e of getEvents()) {
       if (e.audio) {
+        if (project.audio[e.audio]?.preview) {
+          previews++
+          continue
+        }
         const buffer = audio.get(e.audio)
         if (buffer) offlineEngine.playBuffer(buffer, 0.05 + e.time * spb, e.offset * spb, e.dur * spb, e.trackId, e.v)
         continue
@@ -992,17 +1071,18 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
       else offlineEngine.play(patch, e.n, e.v, 0.05 + e.time * spb, e.dur * spb, e.trackId)
     }
     const buffer = await offline.startRendering()
-    return { buffer, skipped, seconds }
+    return { buffer, skipped, previews, seconds }
   }
 
   async function exportWav() {
     if (!getEvents().length) return toast('Nothing to export yet.')
     toast('Rendering…')
     try {
-      const { buffer, skipped } = await renderSong()
+      const { buffer, skipped, previews } = await renderSong()
       const wav = encodeWav([buffer.getChannelData(0), buffer.getChannelData(1)], buffer.sampleRate)
       download(new Blob([wav], { type: 'audio/wav' }), `${fileStem()}.wav`)
-      toast(skipped ? `Exported. ${skipped} notes on sampled instruments were left out (they cannot be rendered offline).` : 'Exported WAV.')
+      const notes = [skipped ? `${skipped} notes on sampled instruments were left out (they cannot be rendered offline)` : '', previews ? 'song previews were left out (they are not yours to publish)' : ''].filter(Boolean)
+      toast(notes.length ? `Exported. ${notes.join('; ')}.` : 'Exported WAV.')
     } catch (err) {
       toast(`Export failed: ${err.message}`)
     }
@@ -1089,5 +1169,5 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   requestAnimationFrame(frame)
 
   // Handy in the console and for automated checks.
-  return { store, engine, transport, actions, commands, renderSong, getEvents, audio, arrangeLike: (preset) => openArranger(preset), runScript, runPreset, ask }
+  return { store, engine, transport, actions, commands, renderSong, getEvents, audio, arrangeLike: (preset) => openArranger(preset), toggleMic, importAudio, addSongPreview, runScript, runPreset, ask }
 }
