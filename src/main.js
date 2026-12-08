@@ -10,6 +10,7 @@ import { initCodeMode } from './code-mode.js'
 import { initStudio } from './studio/studio.js'
 import { initLibrary } from './library/library.js'
 import { initDj } from './dj/dj.js'
+import { initPhoneReceiver } from './phone/receive.js'
 import { initAnalytics, sent, trackView } from './analytics.js'
 
 const MODE_KEY = 'vibe-remix:mode'
@@ -53,7 +54,18 @@ const dj = initDj(views.dj, {
   getAssets: () => Object.entries(studio.store.project.audio).filter(([id]) => studio.audio.has(id)).map(([id, a]) => ({ id, ...a })),
   getBuffer: (id) => studio.audio.get(id)
 })
-if (import.meta.env.DEV) Object.assign(window, { studio, library, dj, analyticsSent: sent })
+// Takes recorded on a paired phone arrive on a new track at the playhead.
+const phone = initPhoneReceiver(document.getElementById('st-phone'), {
+  toast: studio.toast,
+  // True only if the take really became a track.
+  async importTake(file) {
+    const before = studio.store.project.tracks.length
+    await studio.importAudio([file], { at: studio.currentBeat() })
+    return studio.store.project.tracks.length > before
+  }
+})
+views.studio.addEventListener('open-phone', () => phone.open())
+if (import.meta.env.DEV) Object.assign(window, { studio, library, dj, phone, analyticsSent: sent })
 
 let shown = null
 function setMode(mode) {

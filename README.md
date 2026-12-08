@@ -140,6 +140,21 @@ over it. A preview belongs to its rights holder: it is for practising, and is
 left out of WAV exports. For a full-length version, import your own copy with
 **+ audio**.
 
+### Recording on a phone
+
+**📱 phone** shows a QR code and a link. Open it on a phone, press record, press
+stop: the take is uploaded and lands on a new studio track on the computer a
+few seconds later. There are no accounts — each computer has one long random
+room code, kept in its browser, and the link carries it, so the same link keeps
+working. The phone page is only a record button.
+
+This needs a Vercel Blob store connected to the project (Vercel → Storage →
+Create → Blob → connect to this project, then redeploy). Without one the
+endpoint answers 503 and the app says phone sync is off. Takes are capped at
+60 MB, accepted only as audio, deleted from the store as soon as the computer
+has them, and expire after a day if never collected. Anyone who has the link
+can add a take to that room, so treat it like a private link.
+
 ### Code clips
 
 **+ code clip** adds a clip whose notes come from Strudel code instead of
@@ -262,6 +277,7 @@ without a key, run `ASSIST_FAKE=1 npm run dev`: a stand-in that knows the words
 | `src/studio/ops.js` | operations: the one vocabulary shared by presets, the assistant and scripts |
 | `src/studio/presets.js` | the preset scripts, and reading and writing script files |
 | `src/studio/console.js` | the console view: presets, assistant, script |
+| `src/phone/`, `api/takes.js`, `rec.html` | phone recording: pairing codes, the phone's recorder page, the computer's receiver, the upload endpoint |
 | `src/assist/`, `api/assist.js` | the assistant: what it is told (`protocol.js`), the browser side (`client.js`), talking and listening (`voice.js`), the server function |
 | `src/studio/music.js` | notes, scales, chords |
 | `src/studio/timeline.js`, `pianoroll.js`, `keyboard.js`, `instrument-panel.js` | the four views |

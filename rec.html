@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Record a take | vibe.remix</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/theme.css" />
+    <link rel="stylesheet" href="/src/phone/rec.css" />
+  </head>
+  <body>
+    <main class="rec">
+      <h1>vibe<span class="accent">.remix</span> <span class="rec__sub">record a take</span></h1>
+      <p id="rec-room" class="rec__room"></p>
+      <button id="rec-button" class="rec__button" type="button" aria-pressed="false">● Record</button>
+      <p id="rec-time" class="rec__time">0:00</p>
+      <p id="rec-status" class="rec__status" role="status"></p>
+      <ul id="rec-list" class="rec__list" aria-label="takes sent"></ul>
+      <p class="rec__note">The recording is sent to your computer and removed from the server once it arrives, or after a day if it never does.</p>
+    </main>
+    <script type="module" src="/src/phone/rec.js"></script>
+  </body>
+</html>

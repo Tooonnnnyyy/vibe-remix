@@ -949,6 +949,7 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
     save: saveFile,
     audio: () => el.audioFile.click(),
     mic: toggleMic,
+    phone: () => root.dispatchEvent(new CustomEvent('open-phone')),
     open: () => el.file.click(),
     wav: exportWav,
     arrange: () => openArranger(),
@@ -1169,5 +1170,5 @@ export function initStudio(root, { getAudioContext, strudelBridge, patternToNote
   requestAnimationFrame(frame)
 
   // Handy in the console and for automated checks.
-  return { store, engine, transport, actions, commands, renderSong, getEvents, audio, arrangeLike: (preset) => openArranger(preset), toggleMic, importAudio, addSongPreview, runScript, runPreset, ask }
+  return { store, engine, transport, actions, commands, renderSong, getEvents, audio, arrangeLike: (preset) => openArranger(preset), toggleMic, importAudio, addSongPreview, toast, currentBeat: () => Math.max(0, transport.currentBeat()), runScript, runPreset, ask }
 }

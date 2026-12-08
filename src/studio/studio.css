@@ -1586,3 +1586,28 @@ body[data-mode='studio'] {
   color: var(--muted);
   font-size: 0.72rem;
 }
+
+.ph__qr {
+  width: 200px;
+  margin: 8px auto;
+  padding: 8px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.ph__qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ph__link {
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.ph__status {
+  color: var(--muted);
+  text-align: center;
+}
